@@ -1,0 +1,66 @@
+cubes:
+  red_cube:
+    display: "Red Cube"
+    item:
+      material: player_head
+      name: "&cRed Cube"
+      lore: []
+      custom-model-data: 0
+      head:
+        type: texture
+        value: ""
+    behavior: reroll
+    consume: 1
+    allow-initial-roll: false
+    allowed-grades: [rare, epic, unique, legendary]
+    grade-up:
+      rare: 0.12
+      epic: 0.06
+      unique: 0.02
+      legendary: 0.0
+
+  black_cube:
+    display: "Black Cube"
+    item:
+      material: player_head
+      name: "&8Black Cube"
+      lore: []
+      custom-model-data: 0
+      head:
+        type: texture
+        value: ""
+    behavior: choose_old_or_new
+    consume: 1
+    force-selection-gui: true
+    persist-pending: true
+    allow-initial-roll: false
+    allowed-grades: [rare, epic, unique, legendary]
+    grade-up:
+      rare: 0.15
+      epic: 0.08
+      unique: 0.03
+      legendary: 0.0
+
+  white_cube:
+    display: "White Cube"
+    item:
+      material: player_head
+      name: "&fWhite Cube"
+      lore: []
+      custom-model-data: 0
+      head:
+        type: texture
+        value: ""
+    behavior: locked_line_reroll
+    allow-initial-roll: false
+    allowed-grades: [rare, epic, unique, legendary]
+    max-locked-lines: 2
+    lock-costs:
+      0: 1
+      1: 2
+      2: 4
+    grade-up:
+      rare: 0.12
+      epic: 0.06
+      unique: 0.02
+      legendary: 0.0

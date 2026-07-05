@@ -1,0 +1,23 @@
+name: WEnhancement
+version: '${version}'
+
+main: net.wEnhancement.WEnhancement
+api-version: '26.1'
+softdepend: [eco, libreforge, EcoSkills, EcoItems]
+
+authors: [ Dev-Wonjoon ]
+
+
+commands:
+  cube:
+    description: WEnhancement cube command
+    usage: /cube
+    permission: cube.admin
+
+permissions:
+  cube.admin:
+    default: op
+  cube.give:
+    default: op
+  cube.reload:
+    default: op

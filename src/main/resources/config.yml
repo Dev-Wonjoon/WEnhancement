@@ -1,0 +1,62 @@
+potential:
+  max-lines: 3
+  allow-duplicate-options: true
+
+pending:
+  allow-equipped-items: true
+  unresolved-potential-stats: false
+
+lore:
+  render-position: bottom
+
+sync:
+  debounce-ticks: 2
+
+eco-sync:
+  enabled: true
+  generated-options-file: options.generated.yml
+  prune-invalid-generated-options: true
+  sources:
+    - eco
+    - libreforge
+    - EcoSkills
+    - EcoItems
+  excluded-stats:
+    - eco
+    - libreforge
+    - ecoskills
+    - ecoitems
+  known-stats:
+    - attack_damage
+    - attack_speed
+    - crit_chance
+    - crit_damage
+    - armor
+    - armor_toughness
+    - health
+    - movement_speed
+    - mana
+    - luck
+    - dodge_chance
+  defaults:
+    category: eco
+    display-format: "%stat% +%value%"
+    operation: add
+    item-types: [weapon, armor, tool, accessory]
+    grades:
+      rare: { min: 1, max: 2, weight: 80 }
+      epic: { min: 3, max: 4, weight: 60 }
+      unique: { min: 5, max: 7, weight: 40 }
+      legendary: { min: 8, max: 10, weight: 20 }
+
+eco-stat-application:
+  enabled: true
+  operation: ADD
+  apply-native-stat-aliases: false
+  aliases:
+    attack_damage: [strength]
+    damage: [strength]
+    armor: [defense]
+    movement_speed: [speed]
+    move_speed: [speed]
+    max_health: [health]

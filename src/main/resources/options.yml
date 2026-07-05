@@ -1,0 +1,52 @@
+options:
+  strength:
+    category: combat
+    display: "공격력 +%value%"
+    stat: strength
+    operation: add
+    item-types: [weapon, accessory]
+    require-stat-exists: true
+    grades:
+      rare: { min: 2, max: 4, weight: 100 }
+      epic: { min: 5, max: 8, weight: 80 }
+      unique: { min: 9, max: 13, weight: 55 }
+      legendary: { min: 14, max: 20, weight: 30 }
+
+  health_percent:
+    category: defense
+    display: "체력 +%value%%"
+    stat: health
+    operation: percent
+    item-types: [armor, accessory]
+    require-stat-exists: true
+    grades:
+      rare: { min: 1, max: 2, weight: 70 }
+      epic: { min: 3, max: 4, weight: 55 }
+      unique: { min: 5, max: 7, weight: 35 }
+      legendary: { min: 8, max: 10, weight: 20 }
+
+  armor:
+    category: defense
+    display: "방어력 +%value%"
+    stat: armor
+    operation: add
+    item-types: [armor]
+    require-stat-exists: true
+    grades:
+      rare: { min: 1, max: 2, weight: 100 }
+      epic: { min: 3, max: 4, weight: 75 }
+      unique: { min: 5, max: 7, weight: 45 }
+      legendary: { min: 8, max: 10, weight: 25 }
+
+  armor_toughness:
+    category: defense
+    display: "방어 강도 +%value%"
+    stat: armor_toughness
+    operation: add
+    item-types: [armor]
+    require-stat-exists: true
+    grades:
+      rare: { min: 1, max: 1, weight: 55 }
+      epic: { min: 1, max: 2, weight: 45 }
+      unique: { min: 2, max: 3, weight: 30 }
+      legendary: { min: 3, max: 4, weight: 15 }

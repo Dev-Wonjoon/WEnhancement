@@ -1,0 +1,11 @@
+unlocks:
+  basic_potential_scroll:
+    display: "잠재 능력 부여 주문서"
+    initial-grade: rare
+    line-count: 3
+    item:
+      material: filled_map
+      name: "&e잠재 능력 부여 주문서"
+      lore:
+        - "&7장비에 잠재능력을 부여합니다."
+        - "&7기본 등급: &eRare"

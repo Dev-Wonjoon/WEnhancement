@@ -1,0 +1,9 @@
+buttons:
+  reroll:
+    material: player_head
+    name: "&eReroll"
+    lore: []
+    custom-model-data: 0
+    head:
+      type: texture
+      value: ""
