@@ -1,17 +1,27 @@
 package net.wEnhancement
 
 import net.wEnhancement.command.CubeCommand
+import net.wEnhancement.gui.BlackCubeGui
+import net.wEnhancement.gui.CubeGuiHolder
 import net.wEnhancement.cube.CubeItemService
 import net.wEnhancement.cube.CubeRegistry
+import net.wEnhancement.gui.GuiAnimationRegistry
+import net.wEnhancement.gui.GuiAnimationService
 import net.wEnhancement.gui.CubeGuiListener
+import net.wEnhancement.gui.CubeGuiType
 import net.wEnhancement.gui.GuiItemRegistry
+import net.wEnhancement.gui.RedCubeGui
 import net.wEnhancement.gui.UnlockGui
+import net.wEnhancement.gui.UnlockGuiHolder
 import net.wEnhancement.gui.UnlockGuiListener
+import net.wEnhancement.gui.WhiteCubeGui
 import net.wEnhancement.listener.CubeUseListener
+import net.wEnhancement.listener.ItemRecoveryListener
 import net.wEnhancement.listener.PotentialStatSyncListener
 import net.wEnhancement.lore.PotentialLoreRenderer
 import net.wEnhancement.options.OptionRegistry
 import net.wEnhancement.options.EcoStatSyncService
+import net.wEnhancement.item.ItemRecoveryService
 import net.wEnhancement.potential.EcoStatApplier
 import net.wEnhancement.potential.PotentialPdcStore
 import net.wEnhancement.potential.PotentialRefreshService
@@ -47,6 +57,9 @@ class WEnhancement : JavaPlugin() {
     lateinit var cubeItemService: CubeItemService
         private set
 
+    lateinit var itemRecoveryService: ItemRecoveryService
+        private set
+
     lateinit var potentialLoreRenderer: PotentialLoreRenderer
 
     lateinit var unlockRegistry: UnlockRegistry
@@ -59,6 +72,12 @@ class WEnhancement : JavaPlugin() {
         private set
 
     lateinit var guiItemRegistry: GuiItemRegistry
+        private set
+
+    lateinit var guiAnimationRegistry: GuiAnimationRegistry
+        private set
+
+    lateinit var guiAnimationService: GuiAnimationService
         private set
 
     override fun onEnable() {
@@ -75,10 +94,12 @@ class WEnhancement : JavaPlugin() {
         cubeRegistry = CubeRegistry(this)
 
         cubeItemService = CubeItemService(this, cubeRegistry)
+        itemRecoveryService = ItemRecoveryService(this)
         potentialRoller = PotentialRoller(optionRegistry)
 
         server.pluginManager.registerEvents(CubeUseListener(this), this)
         server.pluginManager.registerEvents(CubeGuiListener(this), this)
+        server.pluginManager.registerEvents(ItemRecoveryListener(this), this)
         server.pluginManager.registerEvents(PotentialStatSyncListener(this), this)
 
         val cubeCommand = CubeCommand(this)
@@ -88,6 +109,8 @@ class WEnhancement : JavaPlugin() {
         unlockRegistry = UnlockRegistry(this)
         unlockGui = UnlockGui()
         guiItemRegistry = GuiItemRegistry(this)
+        guiAnimationRegistry = GuiAnimationRegistry(this)
+        guiAnimationService = GuiAnimationService(this)
         server.pluginManager.registerEvents(UnlockGuiListener(this), this)
 
         ecoStatSyncService.syncGeneratedOptions()
@@ -95,6 +118,7 @@ class WEnhancement : JavaPlugin() {
         cubeRegistry.reload()
         unlockRegistry.reload()
         guiItemRegistry.reload()
+        guiAnimationRegistry.reload()
 
         unlockItemService = UnlockItemService(this, unlockRegistry)
 
@@ -102,7 +126,49 @@ class WEnhancement : JavaPlugin() {
     }
 
     override fun onDisable() {
+        recoverOpenGuiItems()
         server.onlinePlayers.forEach { player -> ecoStatApplier.clear(player) }
         logger.info("WEnhancement disabled.")
+    }
+
+    private fun recoverOpenGuiItems() {
+        for (player in server.onlinePlayers) {
+            val topInventory = player.openInventory.topInventory
+            when (val holder = topInventory.holder) {
+                is CubeGuiHolder -> {
+                    val equipmentSlot = when (holder.type) {
+                        CubeGuiType.RED -> RedCubeGui.EQUIPMENT_SLOT
+                        CubeGuiType.BLACK -> BlackCubeGui.EQUIPMENT_SLOT
+                        CubeGuiType.WHITE -> WhiteCubeGui.EQUIPMENT_SLOT
+                    }
+
+                    val item = if (holder.type == CubeGuiType.BLACK && holder.pendingSelection != null) {
+                        holder.blackSelectionEquipment
+                    } else {
+                        topInventory.getItem(equipmentSlot)
+                    }
+
+                    if (holder.type == CubeGuiType.BLACK && holder.pendingSelection != null) {
+                        val pending = holder.pendingSelection
+                        if (item != null && !item.type.isAir) {
+                            potentialStore.writePotential(item, pending.oldPotential)
+                            potentialLoreRenderer.render(item, pending.oldPotential)
+                            itemRecoveryService.store(player.uniqueId, item)
+                        }
+                        holder.blackSelectionEquipment = null
+                    } else {
+                        itemRecoveryService.store(player.uniqueId, item)
+                    }
+
+                    topInventory.setItem(equipmentSlot, null)
+                }
+
+                is UnlockGuiHolder -> {
+                    val item = topInventory.getItem(UnlockGui.EQUIPMENT_SLOT)
+                    itemRecoveryService.store(player.uniqueId, item)
+                    topInventory.setItem(UnlockGui.EQUIPMENT_SLOT, null)
+                }
+            }
+        }
     }
 }

@@ -64,7 +64,7 @@ class CubeCommand(
 
         val leftovers = target.inventory.addItem(item)
         leftovers.values.forEach { leftover ->
-            target.world.dropItemNaturally(target.location, leftover)
+            plugin.itemRecoveryService.store(target.uniqueId, leftover)
         }
 
         sender.sendMessage("Gave $amount x $cubeId to ${target.name}.")
@@ -103,7 +103,7 @@ class CubeCommand(
 
         val leftovers = target.inventory.addItem(item)
         leftovers.values.forEach { leftover ->
-            target.world.dropItemNaturally(target.location, leftover)
+            plugin.itemRecoveryService.store(target.uniqueId, leftover)
         }
 
         sender.sendMessage("Gave $amount x $unlockId to ${target.name}.")
@@ -123,6 +123,7 @@ class CubeCommand(
         plugin.cubeRegistry.reload()
         plugin.unlockRegistry.reload()
         plugin.guiItemRegistry.reload()
+        plugin.guiAnimationRegistry.reload()
         val refreshedItems = plugin.potentialRefreshService.refreshOnlinePlayers()
 
         sender.sendMessage("WEnhancement reloaded. Refreshed $refreshedItems potential item(s).")

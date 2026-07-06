@@ -7,3 +7,55 @@ buttons:
     head:
       type: texture
       value: ""
+
+reroll-cooldown-ticks: 10
+
+animations:
+  reroll:
+    enabled: true
+    frames:
+      1:
+        ticks: 2
+        slots: [20, 22, 24]
+        item:
+          material: light_blue_stained_glass_pane
+          name: "&bRolling..."
+          lore: []
+      2:
+        ticks: 2
+        slots: [19, 21, 23, 25]
+        item:
+          material: cyan_stained_glass_pane
+          name: "&bRolling..."
+          lore: []
+      3:
+        ticks: 2
+        slots: [20, 22, 24]
+        item:
+          material: blue_stained_glass_pane
+          name: "&9Rolling..."
+          lore: []
+  grade-up:
+    enabled: true
+    frames:
+      1:
+        ticks: 2
+        slots: [13, 21, 22, 23, 31]
+        item:
+          material: yellow_stained_glass_pane
+          name: "&eGrade Up!"
+          lore: []
+      2:
+        ticks: 2
+        slots: [4, 12, 14, 20, 24, 30, 32, 40]
+        item:
+          material: orange_stained_glass_pane
+          name: "&6Grade Up!"
+          lore: []
+      3:
+        ticks: 4
+        slots: [13, 21, 22, 23, 31]
+        item:
+          material: gold_block
+          name: "&6Grade Up!"
+          lore: []

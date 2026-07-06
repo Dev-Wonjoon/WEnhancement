@@ -66,7 +66,7 @@ class UnlockGuiListener(
         plugin.potentialLoreRenderer.render(equipment, potential)
 
         event.inventory.setItem(UnlockGui.EQUIPMENT_SLOT, null)
-        InventoryReturn.giveOrDrop(player, equipment)
+        InventoryReturn.giveOrStore(plugin, player, equipment)
 
         player.closeInventory()
         player.sendMessage("?좎옱?λ젰??遺?ы뻽?듬땲??")
@@ -79,7 +79,7 @@ class UnlockGuiListener(
 
         val player = event.player as? Player ?: return
 
-        InventoryReturn.giveOrDrop(player, item)
+        InventoryReturn.giveOrStore(plugin, player, item)
         event.inventory.setItem(UnlockGui.EQUIPMENT_SLOT, null)
     }
 

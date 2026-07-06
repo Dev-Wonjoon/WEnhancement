@@ -11,16 +11,24 @@ import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.inventory.EquipmentSlot
+import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
+import java.util.UUID
 
 class CubeGuiListener(
     private val plugin: WEnhancement
 ) : Listener {
+    private val rerollCooldownUntil = mutableMapOf<UUID, Long>()
 
     @EventHandler
     fun onInventoryClick(event: InventoryClickEvent) {
         val holder = event.inventory.holder as? CubeGuiHolder ?: return
         val rawSlot = event.rawSlot
+
+        if (holder.animating) {
+            event.isCancelled = true
+            return
+        }
 
         if (rawSlot < 0) {
             event.isCancelled = true
@@ -42,6 +50,11 @@ class CubeGuiListener(
     @EventHandler
     fun onInventoryDrag(event: InventoryDragEvent) {
         val holder = event.inventory.holder as? CubeGuiHolder ?: return
+        if (holder.animating) {
+            event.isCancelled = true
+            return
+        }
+
         val touchesTopInventory = event.rawSlots.any { slot ->
             slot >= 0 && slot < event.inventory.size
         }
@@ -113,16 +126,28 @@ class CubeGuiListener(
             return
         }
 
-        if (!consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+        if (!hasEnoughCubeInHand(player, holder.hand, holder.cube.consume)) {
             player.sendMessage("Not enough cubes.")
             return
         }
 
-        plugin.potentialStore.writePotential(equipment, newPotential)
-        plugin.potentialLoreRenderer.render(equipment, newPotential)
+        runRerollAnimation(
+            player = player,
+            holder = holder,
+            inventory = event.inventory,
+            gradeUp = finalGrade != currentPotential.grade
+        ) {
+            if (!consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+                player.sendMessage("Not enough cubes.")
+                return@runRerollAnimation
+            }
 
-        event.inventory.setItem(RedCubeGui.EQUIPMENT_SLOT, equipment)
-        player.sendMessage("Potential has been rerolled.")
+            plugin.potentialStore.writePotential(equipment, newPotential)
+            plugin.potentialLoreRenderer.render(equipment, newPotential)
+
+            event.inventory.setItem(RedCubeGui.EQUIPMENT_SLOT, equipment)
+            player.sendMessage("Potential has been rerolled.")
+        }
     }
 
     private fun handleBlackClick(
@@ -131,6 +156,7 @@ class CubeGuiListener(
         rawSlot: Int
     ) {
         if (holder.pendingSelection == null && rawSlot == BlackCubeGui.EQUIPMENT_SLOT) {
+            schedulePendingSelectionResume(event, holder)
             return
         }
 
@@ -206,21 +232,33 @@ class CubeGuiListener(
             return
         }
 
-        if (!consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+        if (!hasEnoughCubeInHand(player, holder.hand, holder.cube.consume)) {
             player.sendMessage("Not enough cubes.")
             return
         }
 
-        val pendingSelection = PendingCubeSelection(
-            cubeId = holder.cube.id,
-            cubeBehavior = holder.cube.behavior.name,
-            oldPotential = currentPotential,
-            newPotential = newPotential,
-        )
+        runRerollAnimation(
+            player = player,
+            holder = holder,
+            inventory = event.inventory,
+            gradeUp = finalGrade != currentPotential.grade
+        ) {
+            if (!consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+                player.sendMessage("Not enough cubes.")
+                return@runRerollAnimation
+            }
 
-        plugin.potentialStore.writePendingSelection(equipment, pendingSelection)
-        event.inventory.setItem(BlackCubeGui.EQUIPMENT_SLOT, null)
-        openBlackSelection(player, holder, equipment, pendingSelection)
+            val pendingSelection = PendingCubeSelection(
+                cubeId = holder.cube.id,
+                cubeBehavior = holder.cube.behavior.name,
+                oldPotential = currentPotential,
+                newPotential = newPotential,
+            )
+
+            plugin.potentialStore.writePendingSelection(equipment, pendingSelection)
+            event.inventory.setItem(BlackCubeGui.EQUIPMENT_SLOT, null)
+            openBlackSelection(player, holder, equipment, pendingSelection)
+        }
     }
 
     private fun handleBlackSelectionClick(
@@ -232,7 +270,7 @@ class CubeGuiListener(
         rawSlot: Int
     ) {
         if (rawSlot == BlackCubeGui.REROLL_SLOT) {
-            rerollBlackSelection(player, holder, equipment, pending)
+            rerollBlackSelection(event.inventory, player, holder, equipment, pending)
             return
         }
 
@@ -248,7 +286,7 @@ class CubeGuiListener(
 
         holder.blackSelectionEquipment = null
         event.inventory.setItem(BlackCubeGui.EQUIPMENT_SLOT, null)
-        InventoryReturn.giveOrDrop(player, equipment)
+        InventoryReturn.giveOrStore(plugin, player, equipment)
 
         player.closeInventory()
         if (rawSlot == BlackCubeGui.KEEP_OLD_SLOT) {
@@ -259,6 +297,7 @@ class CubeGuiListener(
     }
 
     private fun rerollBlackSelection(
+        inventory: Inventory,
         player: Player,
         holder: CubeGuiHolder,
         equipment: ItemStack,
@@ -292,22 +331,34 @@ class CubeGuiListener(
             return
         }
 
-        if (!consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+        if (!hasEnoughCubeInHand(player, holder.hand, holder.cube.consume)) {
             player.sendMessage("Not enough cubes.")
             return
         }
 
-        val newPending = PendingCubeSelection(
-            cubeId = holder.cube.id,
-            cubeBehavior = holder.cube.behavior.name,
-            oldPotential = pending.oldPotential,
-            newPotential = newPotential,
-        )
+        runRerollAnimation(
+            player = player,
+            holder = holder,
+            inventory = inventory,
+            gradeUp = finalGrade != pending.oldPotential.grade
+        ) {
+            if (!consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+                player.sendMessage("Not enough cubes.")
+                return@runRerollAnimation
+            }
 
-        plugin.potentialStore.writePendingSelection(equipment, newPending)
-        holder.blackSelectionEquipment = null
-        openBlackSelection(player, holder, equipment, newPending)
-        player.sendMessage("Black cube result has been rerolled.")
+            val newPending = PendingCubeSelection(
+                cubeId = holder.cube.id,
+                cubeBehavior = holder.cube.behavior.name,
+                oldPotential = pending.oldPotential,
+                newPotential = newPotential,
+            )
+
+            plugin.potentialStore.writePendingSelection(equipment, newPending)
+            holder.blackSelectionEquipment = null
+            openBlackSelection(player, holder, equipment, newPending)
+            player.sendMessage("Black cube result has been rerolled.")
+        }
     }
 
     private fun openBlackSelection(
@@ -332,6 +383,34 @@ class CubeGuiListener(
             newPreview = newPreview,
             rerollButton = plugin.guiItemRegistry.rerollButton()
         )
+    }
+
+    private fun schedulePendingSelectionResume(
+        event: InventoryClickEvent,
+        holder: CubeGuiHolder
+    ) {
+        val player = event.whoClicked as? Player ?: return
+        val inventory = event.inventory
+
+        plugin.server.scheduler.runTask(plugin, Runnable {
+            if (!player.isOnline || !plugin.isEnabled) {
+                return@Runnable
+            }
+
+            val equipment = inventory.getItem(BlackCubeGui.EQUIPMENT_SLOT)
+            if (equipment == null || equipment.type.isAir) {
+                return@Runnable
+            }
+
+            val pending = plugin.potentialStore.readPendingSelection(equipment) ?: return@Runnable
+            if (!isMatchingPending(pending, holder)) {
+                player.sendMessage("Resolve the pending cube result first.")
+                return@Runnable
+            }
+
+            inventory.setItem(BlackCubeGui.EQUIPMENT_SLOT, null)
+            openBlackSelection(player, holder, equipment, pending)
+        })
     }
 
     private fun handleWhiteClick(
@@ -413,19 +492,31 @@ class CubeGuiListener(
         }
 
         val consumeAmount = holder.cube.getWhiteCubeConsumeAmount(lockedLineIndexes.size)
-        if (!consumeCubeInHand(player, holder.hand, consumeAmount)) {
+        if (!hasEnoughCubeInHand(player, holder.hand, consumeAmount)) {
             player.sendMessage("Not enough cubes.")
             return
         }
 
-        plugin.potentialStore.writePotential(equipment, newPotential)
-        plugin.potentialLoreRenderer.render(equipment, newPotential)
+        runRerollAnimation(
+            player = player,
+            holder = holder,
+            inventory = event.inventory,
+            gradeUp = finalGrade != currentPotential.grade
+        ) {
+            if (!consumeCubeInHand(player, holder.hand, consumeAmount)) {
+                player.sendMessage("Not enough cubes.")
+                return@runRerollAnimation
+            }
 
-        event.inventory.setItem(WhiteCubeGui.EQUIPMENT_SLOT, null)
-        InventoryReturn.giveOrDrop(player, equipment)
+            plugin.potentialStore.writePotential(equipment, newPotential)
+            plugin.potentialLoreRenderer.render(equipment, newPotential)
 
-        player.closeInventory()
-        player.sendMessage("Unlocked potential lines have been rerolled.")
+            event.inventory.setItem(WhiteCubeGui.EQUIPMENT_SLOT, null)
+            InventoryReturn.giveOrStore(plugin, player, equipment)
+
+            player.closeInventory()
+            player.sendMessage("Unlocked potential lines have been rerolled.")
+        }
     }
 
     private fun handleWhiteLockClick(
@@ -460,6 +551,58 @@ class CubeGuiListener(
     ): Boolean {
         return pending.cubeId == holder.cube.id &&
             pending.cubeBehavior == holder.cube.behavior.name
+    }
+
+    private fun runRerollAnimation(
+        player: Player,
+        holder: CubeGuiHolder,
+        inventory: Inventory,
+        gradeUp: Boolean,
+        onComplete: () -> Unit
+    ) {
+        if (!tryStartRerollCooldown(player)) {
+            return
+        }
+
+        plugin.guiAnimationService.play(
+            player = player,
+            holder = holder,
+            inventory = inventory,
+            animation = plugin.guiAnimationRegistry.animation(gradeUp),
+            onComplete = onComplete
+        )
+    }
+
+    private fun tryStartRerollCooldown(player: Player): Boolean {
+        val cooldownTicks = plugin.guiAnimationRegistry.cooldownTicks()
+        if (cooldownTicks <= 0) {
+            return true
+        }
+
+        val now = System.currentTimeMillis()
+        val availableAt = rerollCooldownUntil[player.uniqueId] ?: 0L
+        if (now < availableAt) {
+            val remaining = ((availableAt - now) / 50L).coerceAtLeast(1L)
+            player.sendMessage("Please wait ${remaining} tick(s) before rerolling again.")
+            return false
+        }
+
+        rerollCooldownUntil[player.uniqueId] = now + cooldownTicks * 50L
+        return true
+    }
+
+    private fun hasEnoughCubeInHand(
+        player: Player,
+        hand: EquipmentSlot,
+        amount: Int
+    ): Boolean {
+        val item = when (hand) {
+            EquipmentSlot.HAND -> player.inventory.itemInMainHand
+            EquipmentSlot.OFF_HAND -> player.inventory.itemInOffHand
+            else -> return false
+        }
+
+        return plugin.cubeItemService.isCubeItem(item) && item.amount >= amount
     }
 
     private fun consumeCubeInHand(
@@ -500,6 +643,11 @@ class CubeGuiListener(
     fun onInventoryClose(event: InventoryCloseEvent) {
         val holder = event.inventory.holder as? CubeGuiHolder ?: return
         val player = event.player as? Player ?: return
+        if (holder.animating) {
+            plugin.guiAnimationService.restore(event.inventory, holder.animationOriginalItems)
+            holder.animating = false
+            holder.animationOriginalItems = emptyMap()
+        }
 
         val equipmentSlot = when (holder.type) {
             CubeGuiType.RED -> RedCubeGui.EQUIPMENT_SLOT
@@ -519,7 +667,7 @@ class CubeGuiListener(
             return
         }
 
-        InventoryReturn.giveOrDrop(player, item)
+        InventoryReturn.giveOrStore(plugin, player, item)
         event.inventory.setItem(equipmentSlot, null)
     }
 
@@ -529,22 +677,37 @@ class CubeGuiListener(
         equipment: ItemStack
     ) {
         val pending = plugin.potentialStore.readPendingSelection(equipment) ?: run {
-            InventoryReturn.giveOrDrop(player, equipment)
+            InventoryReturn.giveOrStore(plugin, player, equipment)
             return
         }
 
-        if (!isMatchingPending(pending, holder) || !plugin.isEnabled) {
-            InventoryReturn.giveOrDrop(player, equipment)
+        if (!isMatchingPending(pending, holder)) {
+            InventoryReturn.giveOrStore(plugin, player, equipment)
+            return
+        }
+
+        if (!plugin.isEnabled) {
+            storePendingSelectionEquipment(player, equipment, pending)
             return
         }
 
         plugin.server.scheduler.runTask(plugin, Runnable {
             if (!player.isOnline) {
-                InventoryReturn.giveOrDrop(player, equipment)
+                storePendingSelectionEquipment(player, equipment, pending)
                 return@Runnable
             }
 
             openBlackSelection(player, holder, equipment, pending)
         })
+    }
+
+    private fun storePendingSelectionEquipment(
+        player: Player,
+        equipment: ItemStack,
+        pending: PendingCubeSelection
+    ) {
+        plugin.potentialStore.writePotential(equipment, pending.oldPotential)
+        plugin.potentialLoreRenderer.render(equipment, pending.oldPotential)
+        plugin.itemRecoveryService.store(player.uniqueId, equipment)
     }
 }

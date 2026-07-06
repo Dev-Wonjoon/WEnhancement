@@ -1,15 +1,11 @@
 package net.wEnhancement.gui
 
+import net.wEnhancement.WEnhancement
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 
 object InventoryReturn {
-    fun giveOrDrop(player: Player, item: ItemStack?) {
-        if(item == null || item.type.isAir) return
-
-        val leftovers = player.inventory.addItem(item)
-        leftovers.values.forEach {
-            player.world.dropItemNaturally(player.location, it)
-        }
+    fun giveOrStore(plugin: WEnhancement, player: Player, item: ItemStack?) {
+        plugin.itemRecoveryService.giveOrStore(player, item)
     }
 }
