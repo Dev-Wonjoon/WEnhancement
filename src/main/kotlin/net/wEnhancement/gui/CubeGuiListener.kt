@@ -1,8 +1,12 @@
 package net.wEnhancement.gui
 
 import net.wEnhancement.WEnhancement
+import net.wEnhancement.gui.cube.SelectionCubeGui
+import net.wEnhancement.gui.cube.RerollCubeGui
+import net.wEnhancement.gui.cube.LockingCubeGui
 import net.wEnhancement.options.ItemTypeDetector
 import net.wEnhancement.potential.PendingCubeSelection
+import net.wEnhancement.potential.RolledPotential
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -19,6 +23,15 @@ class CubeGuiListener(
     private val plugin: WEnhancement
 ) : Listener {
     private val rerollCooldownUntil = mutableMapOf<UUID, Long>()
+
+    private val rerollLayout
+        get() = plugin.guiLayoutRegistry.rerollCube
+
+    private val selectionLayout
+        get() = plugin.guiLayoutRegistry.selectionCube
+
+    private val lockingLayout
+        get() = plugin.guiLayoutRegistry.lockingCube
 
     @EventHandler
     fun onInventoryClick(event: InventoryClickEvent) {
@@ -41,9 +54,9 @@ class CubeGuiListener(
         }
 
         when (holder.type) {
-            CubeGuiType.RED -> handleRedClick(event, holder, rawSlot)
-            CubeGuiType.BLACK -> handleBlackClick(event, holder, rawSlot)
-            CubeGuiType.WHITE -> handleWhiteClick(event, holder, rawSlot)
+            CubeGuiType.REROLL -> handleRerollClick(event, holder, rawSlot)
+            CubeGuiType.SELECTION -> handleBlackClick(event, holder, rawSlot)
+            CubeGuiType.LOCKING -> handleWhiteClick(event, holder, rawSlot)
         }
     }
 
@@ -64,23 +77,24 @@ class CubeGuiListener(
         }
     }
 
-    private fun handleRedClick(
+    private fun handleRerollClick(
         event: InventoryClickEvent,
         holder: CubeGuiHolder,
         rawSlot: Int
     ) {
-        if (rawSlot == RedCubeGui.EQUIPMENT_SLOT) {
+        val layout = rerollLayout
+        if (rawSlot == layout.equipmentSlot) {
             return
         }
 
         event.isCancelled = true
 
-        if (rawSlot != RedCubeGui.REROLL_SLOT) {
+        if (rawSlot != layout.rerollSlot) {
             return
         }
 
         val player = event.whoClicked as? Player ?: return
-        val equipment = event.inventory.getItem(RedCubeGui.EQUIPMENT_SLOT)
+        val equipment = event.inventory.getItem(layout.equipmentSlot)
 
         if (equipment == null || equipment.type.isAir) {
             player.sendMessage("Put equipment in the slot.")
@@ -137,6 +151,7 @@ class CubeGuiListener(
             inventory = event.inventory,
             gradeUp = finalGrade != currentPotential.grade
         ) {
+            val layout = rerollLayout
             if (!consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
                 player.sendMessage("Not enough cubes.")
                 return@runRerollAnimation
@@ -145,7 +160,7 @@ class CubeGuiListener(
             plugin.potentialStore.writePotential(equipment, newPotential)
             plugin.potentialLoreRenderer.render(equipment, newPotential)
 
-            event.inventory.setItem(RedCubeGui.EQUIPMENT_SLOT, equipment)
+            event.inventory.setItem(rerollLayout.equipmentSlot, equipment)
             player.sendMessage("Potential has been rerolled.")
         }
     }
@@ -155,7 +170,8 @@ class CubeGuiListener(
         holder: CubeGuiHolder,
         rawSlot: Int
     ) {
-        if (holder.pendingSelection == null && rawSlot == BlackCubeGui.EQUIPMENT_SLOT) {
+        val layout = selectionLayout
+        if (holder.pendingSelection == null && rawSlot == layout.equipmentSlot) {
             schedulePendingSelectionResume(event, holder)
             return
         }
@@ -175,14 +191,14 @@ class CubeGuiListener(
             return
         }
 
-        val equipment = event.inventory.getItem(BlackCubeGui.EQUIPMENT_SLOT)
+        val equipment = event.inventory.getItem(layout.equipmentSlot)
 
         if (equipment == null || equipment.type.isAir) {
             player.sendMessage("Put equipment in the slot.")
             return
         }
 
-        if (rawSlot != BlackCubeGui.REROLL_SLOT) {
+        if (rawSlot != layout.rerollSlot) {
             return
         }
 
@@ -199,7 +215,7 @@ class CubeGuiListener(
                 return
             }
 
-            event.inventory.setItem(BlackCubeGui.EQUIPMENT_SLOT, null)
+            event.inventory.setItem(layout.equipmentSlot, null)
             openBlackSelection(player, holder, equipment, existingPending)
             return
         }
@@ -256,7 +272,7 @@ class CubeGuiListener(
             )
 
             plugin.potentialStore.writePendingSelection(equipment, pendingSelection)
-            event.inventory.setItem(BlackCubeGui.EQUIPMENT_SLOT, null)
+            event.inventory.setItem(layout.equipmentSlot, null)
             openBlackSelection(player, holder, equipment, pendingSelection)
         }
     }
@@ -269,14 +285,15 @@ class CubeGuiListener(
         pending: PendingCubeSelection,
         rawSlot: Int
     ) {
-        if (rawSlot == BlackCubeGui.REROLL_SLOT) {
+        val layout = selectionLayout
+        if (rawSlot == layout.rerollSlot) {
             rerollBlackSelection(event.inventory, player, holder, equipment, pending)
             return
         }
 
         val selectedPotential = when (rawSlot) {
-            BlackCubeGui.KEEP_OLD_SLOT -> pending.oldPotential
-            BlackCubeGui.APPLY_NEW_SLOT -> pending.newPotential
+            layout.oldSlot -> pending.oldPotential
+            layout.newSlot -> pending.newPotential
             else -> return
         }
 
@@ -285,11 +302,11 @@ class CubeGuiListener(
         plugin.potentialLoreRenderer.render(equipment, selectedPotential)
 
         holder.blackSelectionEquipment = null
-        event.inventory.setItem(BlackCubeGui.EQUIPMENT_SLOT, null)
+        event.inventory.setItem(layout.equipmentSlot, null)
         InventoryReturn.giveOrStore(plugin, player, equipment)
 
         player.closeInventory()
-        if (rawSlot == BlackCubeGui.KEEP_OLD_SLOT) {
+        if (rawSlot == layout.keepOldSlot) {
             player.sendMessage("Kept the old potential.")
         } else {
             player.sendMessage("Applied the new potential.")
@@ -367,13 +384,14 @@ class CubeGuiListener(
         equipment: ItemStack,
         pending: PendingCubeSelection
     ) {
+        val layout = selectionLayout
         val oldPreview = equipment.clone()
         val newPreview = equipment.clone()
 
         plugin.potentialLoreRenderer.render(oldPreview, pending.oldPotential)
         plugin.potentialLoreRenderer.render(newPreview, pending.newPotential)
 
-        BlackCubeGui.showSelection(
+        SelectionCubeGui.showSelection(
             player = player,
             cube = holder.cube,
             hand = holder.hand,
@@ -381,7 +399,8 @@ class CubeGuiListener(
             equipment = equipment,
             oldPreview = oldPreview,
             newPreview = newPreview,
-            rerollButton = plugin.guiItemRegistry.rerollButton()
+            rerollButton = plugin.guiItemRegistry.rerollButton(),
+            layout = layout
         )
     }
 
@@ -389,6 +408,7 @@ class CubeGuiListener(
         event: InventoryClickEvent,
         holder: CubeGuiHolder
     ) {
+        val layout = selectionLayout
         val player = event.whoClicked as? Player ?: return
         val inventory = event.inventory
 
@@ -397,7 +417,7 @@ class CubeGuiListener(
                 return@Runnable
             }
 
-            val equipment = inventory.getItem(BlackCubeGui.EQUIPMENT_SLOT)
+            val equipment = inventory.getItem(layout.equipmentSlot)
             if (equipment == null || equipment.type.isAir) {
                 return@Runnable
             }
@@ -408,7 +428,7 @@ class CubeGuiListener(
                 return@Runnable
             }
 
-            inventory.setItem(BlackCubeGui.EQUIPMENT_SLOT, null)
+            inventory.setItem(layout.equipmentSlot, null)
             openBlackSelection(player, holder, equipment, pending)
         })
     }
@@ -418,14 +438,15 @@ class CubeGuiListener(
         holder: CubeGuiHolder,
         rawSlot: Int
     ) {
-        if (rawSlot == WhiteCubeGui.EQUIPMENT_SLOT) {
+        val layout = lockingLayout
+        if (rawSlot == layout.equipmentSlot) {
             return
         }
 
         event.isCancelled = true
 
         val player = event.whoClicked as? Player ?: return
-        val equipment = event.inventory.getItem(WhiteCubeGui.EQUIPMENT_SLOT)
+        val equipment = event.inventory.getItem(layout.equipmentSlot)
 
         if (equipment == null || equipment.type.isAir) {
             player.sendMessage("Put equipment in the slot.")
@@ -443,13 +464,13 @@ class CubeGuiListener(
             return
         }
 
-        val clickedLineIndex = WhiteCubeGui.lineIndexForSlot(rawSlot)
+        val clickedLineIndex = layout.lockSlots[rawSlot]
         if (clickedLineIndex != null) {
             handleWhiteLockClick(event, holder, currentPotential, clickedLineIndex, player)
             return
         }
 
-        if (rawSlot != WhiteCubeGui.REROLL_SLOT) {
+        if (rawSlot != layout.rerollSlot) {
             return
         }
 
@@ -511,7 +532,7 @@ class CubeGuiListener(
             plugin.potentialStore.writePotential(equipment, newPotential)
             plugin.potentialLoreRenderer.render(equipment, newPotential)
 
-            event.inventory.setItem(WhiteCubeGui.EQUIPMENT_SLOT, null)
+            event.inventory.setItem(layout.equipmentSlot, null)
             InventoryReturn.giveOrStore(plugin, player, equipment)
 
             player.closeInventory()
@@ -522,10 +543,11 @@ class CubeGuiListener(
     private fun handleWhiteLockClick(
         event: InventoryClickEvent,
         holder: CubeGuiHolder,
-        currentPotential: net.wEnhancement.potential.RolledPotential,
+        currentPotential: RolledPotential,
         lineIndex: Int,
         player: Player
     ) {
+        val layout = lockingLayout
         if (lineIndex !in currentPotential.lines.indices) {
             return
         }
@@ -543,7 +565,7 @@ class CubeGuiListener(
         }
 
         holder.lockedLineIndexes = lockedLineIndexes
-        WhiteCubeGui.updateLockButtons(event.inventory, currentPotential, holder.lockedLineIndexes)
+        LockingCubeGui.updateLockButtons(event.inventory, layout, currentPotential, holder.lockedLineIndexes)
     }
     private fun isMatchingPending(
         pending: PendingCubeSelection,
@@ -641,6 +663,9 @@ class CubeGuiListener(
 
     @EventHandler
     fun onInventoryClose(event: InventoryCloseEvent) {
+        val rerollLayout = rerollLayout
+        val selectionLayout = selectionLayout
+        val lockingLayout = lockingLayout
         val holder = event.inventory.holder as? CubeGuiHolder ?: return
         val player = event.player as? Player ?: return
         if (holder.animating) {
@@ -650,17 +675,17 @@ class CubeGuiListener(
         }
 
         val equipmentSlot = when (holder.type) {
-            CubeGuiType.RED -> RedCubeGui.EQUIPMENT_SLOT
-            CubeGuiType.BLACK -> BlackCubeGui.EQUIPMENT_SLOT
-            CubeGuiType.WHITE -> WhiteCubeGui.EQUIPMENT_SLOT
+            CubeGuiType.REROLL -> rerollLayout.equipmentSlot
+            CubeGuiType.SELECTION -> selectionLayout.equipmentSlot
+            CubeGuiType.LOCKING -> lockingLayout.equipmentSlot
         }
-        val item = if (holder.type == CubeGuiType.BLACK && holder.pendingSelection != null) {
+        val item = if (holder.type == CubeGuiType.SELECTION && holder.pendingSelection != null) {
             holder.blackSelectionEquipment
         } else {
             event.inventory.getItem(equipmentSlot)
         }
 
-        if (holder.type == CubeGuiType.BLACK && holder.pendingSelection != null && item != null && !item.type.isAir) {
+        if (holder.type == CubeGuiType.SELECTION && holder.pendingSelection != null && item != null && !item.type.isAir) {
             holder.blackSelectionEquipment = null
             event.inventory.setItem(equipmentSlot, null)
             reopenBlackSelection(player, holder, item)

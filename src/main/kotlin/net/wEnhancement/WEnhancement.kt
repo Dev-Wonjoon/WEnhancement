@@ -1,7 +1,7 @@
 package net.wEnhancement
 
 import net.wEnhancement.command.CubeCommand
-import net.wEnhancement.gui.BlackCubeGui
+import net.wEnhancement.gui.cube.SelectionCubeGui
 import net.wEnhancement.gui.CubeGuiHolder
 import net.wEnhancement.cube.CubeItemService
 import net.wEnhancement.cube.CubeRegistry
@@ -10,11 +10,12 @@ import net.wEnhancement.gui.GuiAnimationService
 import net.wEnhancement.gui.CubeGuiListener
 import net.wEnhancement.gui.CubeGuiType
 import net.wEnhancement.gui.GuiItemRegistry
-import net.wEnhancement.gui.RedCubeGui
+import net.wEnhancement.gui.GuiLayoutRegistry
+import net.wEnhancement.gui.cube.RerollCubeGui
 import net.wEnhancement.gui.UnlockGui
 import net.wEnhancement.gui.UnlockGuiHolder
 import net.wEnhancement.gui.UnlockGuiListener
-import net.wEnhancement.gui.WhiteCubeGui
+import net.wEnhancement.gui.cube.LockingCubeGui
 import net.wEnhancement.listener.CubeUseListener
 import net.wEnhancement.listener.ItemRecoveryListener
 import net.wEnhancement.listener.PotentialStatSyncListener
@@ -28,7 +29,6 @@ import net.wEnhancement.potential.PotentialRefreshService
 import net.wEnhancement.potential.PotentialRoller
 import net.wEnhancement.unlock.UnlockItemService
 import net.wEnhancement.unlock.UnlockRegistry
-import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.java.JavaPlugin
 
 class WEnhancement : JavaPlugin() {
@@ -74,6 +74,9 @@ class WEnhancement : JavaPlugin() {
     lateinit var guiItemRegistry: GuiItemRegistry
         private set
 
+    lateinit var guiLayoutRegistry: GuiLayoutRegistry
+        private set
+
     lateinit var guiAnimationRegistry: GuiAnimationRegistry
         private set
 
@@ -106,6 +109,8 @@ class WEnhancement : JavaPlugin() {
         getCommand("cube")?.setExecutor(cubeCommand)
         getCommand("cube")?.tabCompleter = cubeCommand
 
+        guiLayoutRegistry = GuiLayoutRegistry(this)
+
         unlockRegistry = UnlockRegistry(this)
         unlockGui = UnlockGui()
         guiItemRegistry = GuiItemRegistry(this)
@@ -119,6 +124,7 @@ class WEnhancement : JavaPlugin() {
         unlockRegistry.reload()
         guiItemRegistry.reload()
         guiAnimationRegistry.reload()
+        guiLayoutRegistry.reload()
 
         unlockItemService = UnlockItemService(this, unlockRegistry)
 
@@ -137,18 +143,18 @@ class WEnhancement : JavaPlugin() {
             when (val holder = topInventory.holder) {
                 is CubeGuiHolder -> {
                     val equipmentSlot = when (holder.type) {
-                        CubeGuiType.RED -> RedCubeGui.EQUIPMENT_SLOT
-                        CubeGuiType.BLACK -> BlackCubeGui.EQUIPMENT_SLOT
-                        CubeGuiType.WHITE -> WhiteCubeGui.EQUIPMENT_SLOT
+                        CubeGuiType.REROLL -> guiLayoutRegistry.rerollCube.equipmentSlot
+                        CubeGuiType.SELECTION -> guiLayoutRegistry.selectionCube.equipmentSlot
+                        CubeGuiType.LOCKING -> guiLayoutRegistry.lockingCube.equipmentSlot
                     }
 
-                    val item = if (holder.type == CubeGuiType.BLACK && holder.pendingSelection != null) {
+                    val item = if (holder.type == CubeGuiType.SELECTION && holder.pendingSelection != null) {
                         holder.blackSelectionEquipment
                     } else {
                         topInventory.getItem(equipmentSlot)
                     }
 
-                    if (holder.type == CubeGuiType.BLACK && holder.pendingSelection != null) {
+                    if (holder.type == CubeGuiType.SELECTION && holder.pendingSelection != null) {
                         val pending = holder.pendingSelection
                         if (item != null && !item.type.isAir) {
                             potentialStore.writePotential(item, pending.oldPotential)
@@ -164,9 +170,10 @@ class WEnhancement : JavaPlugin() {
                 }
 
                 is UnlockGuiHolder -> {
-                    val item = topInventory.getItem(UnlockGui.EQUIPMENT_SLOT)
+                    val equipmentSlot = guiLayoutRegistry.unlock.equipmentSlot
+                    val item = topInventory.getItem(equipmentSlot)
                     itemRecoveryService.store(player.uniqueId, item)
-                    topInventory.setItem(UnlockGui.EQUIPMENT_SLOT, null)
+                    topInventory.setItem(equipmentSlot, null)
                 }
             }
         }

@@ -59,3 +59,38 @@ animations:
           material: gold_block
           name: "&6Grade Up!"
           lore: []
+
+layouts:
+  reroll-cube:
+    title: "&cRed Cube"
+    size: 54
+    equipment-slot: 22
+    reroll-slot: 40
+
+  selection-cube:
+    title: "&8Black Cube"
+    selection-title: "&8Black Cube Selection"
+    size: 54
+    equipment-slot: 22
+    reroll-slot: 40
+    selection:
+      old-slot: 21
+      new-slot: 23
+      keep-old-slot: 30
+      apply-new-slot: 32
+
+  locking-cube:
+    title: "&fWhite Cube"
+    size: 54
+    equipment-slot: 22
+    reroll-slot: 40
+    lock-slots:
+      15: 0
+      24: 1
+      33: 2
+
+  unlock:
+    title: "&ePotential Unlock"
+    size: 54
+    equipment-slot: 22
+    confirm-slot: 40

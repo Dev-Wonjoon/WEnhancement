@@ -2,9 +2,9 @@ package net.wEnhancement.listener
 
 import net.wEnhancement.WEnhancement
 import net.wEnhancement.cube.CubeBehavior
-import net.wEnhancement.gui.BlackCubeGui
-import net.wEnhancement.gui.RedCubeGui
-import net.wEnhancement.gui.WhiteCubeGui
+import net.wEnhancement.gui.cube.SelectionCubeGui
+import net.wEnhancement.gui.cube.RerollCubeGui
+import net.wEnhancement.gui.cube.LockingCubeGui
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.block.Action
@@ -28,7 +28,8 @@ class CubeUseListener(
         if(unlock != null) {
             event.isCancelled = true
             val hand = event.hand ?: return
-            plugin.unlockGui.open(event.player, unlock, hand)
+            plugin.unlockGui.open(
+                event.player, unlock, hand, plugin.guiLayoutRegistry.unlock)
             return
         }
 
@@ -41,17 +42,35 @@ class CubeUseListener(
         when(cube.behavior) {
             CubeBehavior.REROLL -> {
                 val hand = event.hand ?: return
-                RedCubeGui.open(player, cube, hand, plugin.guiItemRegistry.rerollButton())
+                RerollCubeGui.open(
+                    player,
+                    cube,
+                    hand,
+                    plugin.guiLayoutRegistry.rerollCube,
+                    plugin.guiItemRegistry.rerollButton()
+                )
             }
 
             CubeBehavior.CHOOSE_OLD_OR_NEW -> {
                 val hand = event.hand ?: return
-                BlackCubeGui.open(player, cube, hand, plugin.guiItemRegistry.rerollButton())
+                SelectionCubeGui.open(
+                    player,
+                    cube,
+                    hand,
+                    plugin.guiLayoutRegistry.selectionCube,
+                    plugin.guiItemRegistry.rerollButton()
+                )
             }
 
             CubeBehavior.LOCKED_LINE_REROLL -> {
                 val hand = event.hand ?: return
-                WhiteCubeGui.open(player, cube, hand, plugin.guiItemRegistry.rerollButton())
+                LockingCubeGui.open(
+                    player,
+                    cube,
+                    hand,
+                    plugin.guiLayoutRegistry.lockingCube,
+                    plugin.guiItemRegistry.rerollButton()
+                )
             }
         }
     }

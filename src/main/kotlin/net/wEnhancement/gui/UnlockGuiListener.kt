@@ -17,17 +17,18 @@ class UnlockGuiListener(
 
     @EventHandler
     fun onInventoryClick(event: InventoryClickEvent) {
+        val layout = plugin.guiLayoutRegistry.unlock
         val holder = event.inventory.holder as? UnlockGuiHolder ?: return
         val rawSlot = event.rawSlot
 
         if(rawSlot < 0 || rawSlot >= event.inventory.size) return
 
-        if(rawSlot == UnlockGui.EQUIPMENT_SLOT) return
+        if(rawSlot == layout.equipmentSlot) return
 
         event.isCancelled = true
 
         val player = event.whoClicked as? Player ?: return
-        val equipment = event.inventory.getItem(UnlockGui.EQUIPMENT_SLOT)
+        val equipment = event.inventory.getItem(layout.equipmentSlot)
 
         if(equipment == null || equipment.type.isAir) {
             player.sendMessage("?λ퉬瑜??ｌ뼱二쇱꽭??")
@@ -65,7 +66,7 @@ class UnlockGuiListener(
         plugin.potentialStore.writePotential(equipment, potential)
         plugin.potentialLoreRenderer.render(equipment, potential)
 
-        event.inventory.setItem(UnlockGui.EQUIPMENT_SLOT, null)
+        event.inventory.setItem(layout.equipmentSlot, null)
         InventoryReturn.giveOrStore(plugin, player, equipment)
 
         player.closeInventory()
@@ -74,13 +75,14 @@ class UnlockGuiListener(
 
     @EventHandler
     fun onInventoryClose(event: InventoryCloseEvent) {
+        val layout = plugin.guiLayoutRegistry.unlock
         val holder = event.inventory.holder as? UnlockGuiHolder ?: return
-        val item = event.inventory.getItem(UnlockGui.EQUIPMENT_SLOT)
+        val item = event.inventory.getItem(layout.equipmentSlot)
 
         val player = event.player as? Player ?: return
 
         InventoryReturn.giveOrStore(plugin, player, item)
-        event.inventory.setItem(UnlockGui.EQUIPMENT_SLOT, null)
+        event.inventory.setItem(layout.equipmentSlot, null)
     }
 
     private fun consumeUnlockInHand(player: Player, hand: EquipmentSlot, amount: Int): Boolean {

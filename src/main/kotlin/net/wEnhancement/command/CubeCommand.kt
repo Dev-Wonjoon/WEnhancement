@@ -124,6 +124,7 @@ class CubeCommand(
         plugin.unlockRegistry.reload()
         plugin.guiItemRegistry.reload()
         plugin.guiAnimationRegistry.reload()
+        plugin.guiLayoutRegistry.reload()
         val refreshedItems = plugin.potentialRefreshService.refreshOnlinePlayers()
 
         sender.sendMessage("WEnhancement reloaded. Refreshed $refreshedItems potential item(s).")
