@@ -1,6 +1,8 @@
 package net.wEnhancement.gui
 
 import net.wEnhancement.WEnhancement
+import net.wEnhancement.logging.CubeRollLogEvent
+import net.wEnhancement.logging.CubeRollLogEventType
 import net.wEnhancement.options.ItemTypeDetector
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -65,6 +67,18 @@ class UnlockGuiListener(
 
         plugin.potentialStore.writePotential(equipment, potential)
         plugin.potentialLoreRenderer.render(equipment, potential)
+        plugin.cubeRollLogService.enqueue(
+            CubeRollLogEvent(
+                playerUuid = player.uniqueId,
+                playerName = player.name,
+                eventType = CubeRollLogEventType.UNLOCK_APPLY,
+                unlockId = holder.unlock.id,
+                itemType = itemType.name,
+                equipmentMaterial = equipment.type.name,
+                afterPotential = potential,
+                consumeAmount = 1
+            )
+        )
 
         event.inventory.setItem(layout.equipmentSlot, null)
         InventoryReturn.giveOrStore(plugin, player, equipment)

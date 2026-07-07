@@ -15,6 +15,9 @@ dependencies {
     compileOnly("com.willfp:libreforge:2026.27")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
     implementation("com.google.code.gson:gson:2.11.0")
+    implementation("com.zaxxer:HikariCP:5.1.0")
+    implementation("com.mysql:mysql-connector-j:8.4.0")
+    implementation("org.xerial:sqlite-jdbc:3.53.2.0")
 
 }
 

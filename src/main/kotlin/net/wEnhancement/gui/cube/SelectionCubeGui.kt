@@ -39,7 +39,7 @@ object SelectionCubeGui {
             cube,
             hand,
             pendingSelection = pending,
-            blackSelectionEquipment = equipment
+            selectionEquipment = equipment
         )
         val inventory = GuiFrameRenderer.create(holder, layout.size, layout.selectionTitle)
         holder.bind(inventory)

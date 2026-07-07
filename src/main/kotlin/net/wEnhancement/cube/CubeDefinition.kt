@@ -22,7 +22,7 @@ data class CubeDefinition(
         return allowedGrades.contains(grade)
     }
 
-    fun getWhiteCubeConsumeAmount(lockedLines: Int): Int {
+    fun getLockingCubeConsumeAmount(lockedLines: Int): Int {
         return lockCosts[lockedLines] ?: consume
     }
 }

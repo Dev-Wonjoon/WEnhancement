@@ -60,3 +60,22 @@ eco-stat-application:
     movement_speed: [speed]
     move_speed: [speed]
     max_health: [health]
+
+database:
+  logging:
+    enabled: false
+    backend: mysql # mysql, sqlite
+
+    jdbc-url: "jdbc:mysql://localhost:3306/wenhancement?useSSL=false&serverTimezone=UTC&characterEncoding=utf8"
+    username: "root"
+    password: ""
+
+    sqlite-file: "cube-roll-logs-test.db"
+
+    table: "cube_roll_logs"
+    pool-size: 3
+    batch-size: 100
+    max-queue-size: 10000
+    flush-interval-ticks: 200
+    shutdown-flush-timeout-millis: 5000
+    server-name: "server-1"

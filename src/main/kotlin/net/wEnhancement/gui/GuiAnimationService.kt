@@ -80,4 +80,5 @@ class GuiAnimationService(
             inventory.setItem(slot, item)
         }
     }
+
 }

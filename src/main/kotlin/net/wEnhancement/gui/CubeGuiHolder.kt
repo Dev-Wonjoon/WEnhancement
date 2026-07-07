@@ -13,7 +13,7 @@ class CubeGuiHolder(
     val hand: EquipmentSlot,
     val pendingSelection: PendingCubeSelection? = null,
     var lockedLineIndexes: Set<Int> = emptySet(),
-    var blackSelectionEquipment: ItemStack? = null,
+    var selectionEquipment: ItemStack? = null,
     var animating: Boolean = false,
     var animationOriginalItems: Map<Int, ItemStack?> = emptyMap()
 ) : InventoryHolder {

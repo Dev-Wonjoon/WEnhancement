@@ -1,7 +1,6 @@
 package net.wEnhancement
 
 import net.wEnhancement.command.CubeCommand
-import net.wEnhancement.gui.cube.SelectionCubeGui
 import net.wEnhancement.gui.CubeGuiHolder
 import net.wEnhancement.cube.CubeItemService
 import net.wEnhancement.cube.CubeRegistry
@@ -11,11 +10,9 @@ import net.wEnhancement.gui.CubeGuiListener
 import net.wEnhancement.gui.CubeGuiType
 import net.wEnhancement.gui.GuiItemRegistry
 import net.wEnhancement.gui.GuiLayoutRegistry
-import net.wEnhancement.gui.cube.RerollCubeGui
 import net.wEnhancement.gui.UnlockGui
 import net.wEnhancement.gui.UnlockGuiHolder
 import net.wEnhancement.gui.UnlockGuiListener
-import net.wEnhancement.gui.cube.LockingCubeGui
 import net.wEnhancement.listener.CubeUseListener
 import net.wEnhancement.listener.ItemRecoveryListener
 import net.wEnhancement.listener.PotentialStatSyncListener
@@ -23,6 +20,7 @@ import net.wEnhancement.lore.PotentialLoreRenderer
 import net.wEnhancement.options.OptionRegistry
 import net.wEnhancement.options.EcoStatSyncService
 import net.wEnhancement.item.ItemRecoveryService
+import net.wEnhancement.logging.CubeRollLogService
 import net.wEnhancement.potential.EcoStatApplier
 import net.wEnhancement.potential.PotentialPdcStore
 import net.wEnhancement.potential.PotentialRefreshService
@@ -32,6 +30,8 @@ import net.wEnhancement.unlock.UnlockRegistry
 import org.bukkit.plugin.java.JavaPlugin
 
 class WEnhancement : JavaPlugin() {
+    lateinit var cubeRollLogService: CubeRollLogService
+        private set
 
     lateinit var potentialStore: PotentialPdcStore
         private set
@@ -86,6 +86,8 @@ class WEnhancement : JavaPlugin() {
     override fun onEnable() {
         saveDefaultConfig()
 
+        cubeRollLogService = CubeRollLogService(this)
+
         potentialStore = PotentialPdcStore(this)
         optionRegistry = OptionRegistry(this)
         ecoStatSyncService = EcoStatSyncService(this)
@@ -133,6 +135,7 @@ class WEnhancement : JavaPlugin() {
 
     override fun onDisable() {
         recoverOpenGuiItems()
+        cubeRollLogService.close()
         server.onlinePlayers.forEach { player -> ecoStatApplier.clear(player) }
         logger.info("WEnhancement disabled.")
     }
@@ -149,7 +152,7 @@ class WEnhancement : JavaPlugin() {
                     }
 
                     val item = if (holder.type == CubeGuiType.SELECTION && holder.pendingSelection != null) {
-                        holder.blackSelectionEquipment
+                        holder.selectionEquipment
                     } else {
                         topInventory.getItem(equipmentSlot)
                     }
@@ -161,7 +164,7 @@ class WEnhancement : JavaPlugin() {
                             potentialLoreRenderer.render(item, pending.oldPotential)
                             itemRecoveryService.store(player.uniqueId, item)
                         }
-                        holder.blackSelectionEquipment = null
+                        holder.selectionEquipment = null
                     } else {
                         itemRecoveryService.store(player.uniqueId, item)
                     }

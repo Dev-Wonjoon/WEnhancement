@@ -1,0 +1,11 @@
+package net.wEnhancement.logging
+
+enum class CubeRollLogEventType {
+    REROLL_APPLY,
+    SELECTION_GENERATED,
+    SELECTION_REROLL_CANDIDATE,
+    SELECTION_KEEP_OLD,
+    SELECTION_APPLY_NEW,
+    LOCKING_APPLY,
+    UNLOCK_APPLY
+}
