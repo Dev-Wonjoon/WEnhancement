@@ -106,6 +106,44 @@ class SelectionCubeController(
             player.sendMessage("Not enough cubes.")
             return
         }
+
+        actionHelper.runRerollAnimation(
+            player = player,
+            holder = holder,
+            inventory = event.inventory,
+            gradeUp = finalGrade != currentPotential.grade
+        ) {
+            if(!actionHelper.consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+                player.sendMessage("Not enough cubes.")
+                return@runRerollAnimation
+            }
+
+            val pendingSelection = PendingCubeSelection(
+                cubeId = holder.cube.id,
+                cubeBehavior = holder.cube.behavior.name,
+                oldPotential = currentPotential,
+                newPotential = newPotential
+            )
+
+            plugin.potentialStore.writePendingSelection(equipment, pendingSelection)
+            plugin.cubeRollLogService.enqueue(
+                CubeRollLogEvent(
+                    playerUuid = player.uniqueId,
+                    playerName = player.name,
+                    eventType = CubeRollLogEventType.SELECTION_GENERATED,
+                    cubeId = holder.cube.id,
+                    cubeBehavior = holder.cube.behavior.name,
+                    itemType = itemType.name,
+                    equipmentMaterial = equipment.type.name,
+                    beforePotential = currentPotential,
+                    candidatePotential = newPotential,
+                    consumeAmount = holder.cube.consume
+                )
+            )
+
+            event.inventory.setItem(layout.equipmentSlot, null)
+            openSelectionResult(player, holder, equipment, pendingSelection)
+        }
     }
 
     fun reopenSelectionResult(
@@ -241,6 +279,45 @@ class SelectionCubeController(
         if (!actionHelper.hasEnoughCubeInHand(player, holder.hand, holder.cube.consume)) {
             player.sendMessage("Not enough cubes.")
             return
+        }
+
+        actionHelper.runRerollAnimation(
+            player = player,
+            holder = holder,
+            inventory = inventory,
+            gradeUp = finalGrade != pending.oldPotential.grade
+        ) {
+            if(!actionHelper.consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+                player.sendMessage("Not enough cubes.")
+                return@runRerollAnimation
+            }
+
+            val newPending = PendingCubeSelection(
+                cubeId = holder.cube.id,
+                cubeBehavior = holder.cube.behavior.name,
+                oldPotential = pending.oldPotential,
+                newPotential = newPotential,
+            )
+
+            plugin.potentialStore.writePendingSelection(equipment, newPending)
+            plugin.cubeRollLogService.enqueue(
+                CubeRollLogEvent(
+                    playerUuid = player.uniqueId,
+                    playerName = player.name,
+                    eventType = CubeRollLogEventType.SELECTION_REROLL_CANDIDATE,
+                    cubeId = holder.cube.id,
+                    cubeBehavior = holder.cube.behavior.name,
+                    itemType = itemType.name,
+                    equipmentMaterial = equipment.type.name,
+                    beforePotential = pending.oldPotential,
+                    candidatePotential = newPotential,
+                    consumeAmount = holder.cube.consume
+                )
+            )
+
+            holder.selectionEquipment = null
+            openSelectionResult(player, holder, equipment, newPending)
+            player.sendMessage("Selection cube candidate has been rerolled.")
         }
     }
 

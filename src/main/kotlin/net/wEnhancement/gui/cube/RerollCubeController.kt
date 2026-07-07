@@ -22,6 +22,11 @@ class RerollCubeController(
         rawSlot: Int,
     ) {
         val layout = layout
+
+        if(rawSlot == layout.equipmentSlot) {
+            return
+        }
+
         event.isCancelled = true
 
         if(rawSlot != layout.rerollSlot) return

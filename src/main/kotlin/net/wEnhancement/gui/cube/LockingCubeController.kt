@@ -156,7 +156,7 @@ class LockingCubeController(
         lineIndex: Int,
         player: Player
     ) {
-        if(lineIndex in currentPotential.lines.indices) {
+        if(lineIndex !in currentPotential.lines.indices) {
             player.sendMessage("That potential line does not exist.")
             return
         }
