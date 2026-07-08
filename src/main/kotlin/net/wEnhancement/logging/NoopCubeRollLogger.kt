@@ -1,4 +1,5 @@
 package net.wEnhancement.logging
 
-object NoopCubeRollLogger {
+object NoopCubeRollLogger : CubeRollLogger {
+    override fun enqueue(event: CubeRollLogEvent) = Unit
 }

@@ -67,7 +67,7 @@ class UnlockGuiListener(
 
         plugin.potentialStore.writePotential(equipment, potential)
         plugin.potentialLoreRenderer.render(equipment, potential)
-        plugin.cubeRollLogService.enqueue(
+        plugin.cubeRollLogger.enqueue(
             CubeRollLogEvent(
                 playerUuid = player.uniqueId,
                 playerName = player.name,

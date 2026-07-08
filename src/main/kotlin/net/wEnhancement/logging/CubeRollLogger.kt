@@ -1,4 +1,7 @@
 package net.wEnhancement.logging
 
-interface CubeRollLogger {
+interface CubeRollLogger : AutoCloseable {
+    fun enqueue(event: CubeRollLogEvent)
+
+    override fun close() {}
 }

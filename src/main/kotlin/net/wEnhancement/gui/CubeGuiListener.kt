@@ -2,7 +2,7 @@ package net.wEnhancement.gui
 
 import net.wEnhancement.WEnhancement
 import net.wEnhancement.gui.cube.LockingCubeController
-import net.wEnhancement.gui.cube.RerollCubeController
+import net.wEnhancement.cube.RerollCubeController
 import net.wEnhancement.gui.cube.SelectionCubeController
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -13,10 +13,11 @@ import org.bukkit.event.inventory.InventoryDragEvent
 import java.util.UUID
 
 class CubeGuiListener(
-    private val plugin: WEnhancement
+    private val plugin: WEnhancement,
+    private val rerollController: RerollCubeController,
+    private val selectionCubeController: SelectionCubeController,
+    private val lockingController: LockingCubeController,
 ) : Listener {
-    private val rerollCooldownUntil = mutableMapOf<UUID, Long>()
-
     private val rerollLayout
         get() = plugin.guiLayoutRegistry.rerollCube
 
@@ -27,7 +28,11 @@ class CubeGuiListener(
         get() = plugin.guiLayoutRegistry.lockingCube
 
     private val actionHelper = CubeActionHelper(plugin)
-    private val rerollController = RerollCubeController(plugin, actionHelper)
+    private val rerollController = RerollCubeController(
+        plugin = plugin,
+        actionHelper = actionHelper,
+        rerollActionService = plugin.rerollCubeActionService
+    )
     private val selectionController = SelectionCubeController(plugin, actionHelper)
     private val lockingCubeController = LockingCubeController(plugin, actionHelper)
 

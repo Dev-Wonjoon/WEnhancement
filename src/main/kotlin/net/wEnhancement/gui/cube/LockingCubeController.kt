@@ -1,6 +1,7 @@
 package net.wEnhancement.gui.cube
 
 import net.wEnhancement.WEnhancement
+import net.wEnhancement.cube.RerollCubeActionService
 import net.wEnhancement.gui.CubeActionHelper
 import net.wEnhancement.gui.CubeGuiHolder
 import net.wEnhancement.logging.CubeRollLogEvent
@@ -12,7 +13,7 @@ import org.bukkit.event.inventory.InventoryClickEvent
 
 class LockingCubeController(
     private val plugin: WEnhancement,
-    private val actionHelper: CubeActionHelper
+    private val actionHelper: CubeActionHelper,
 ) {
     private val layout
         get() = plugin.guiLayoutRegistry.lockingCube
@@ -121,7 +122,7 @@ class LockingCubeController(
 
             plugin.potentialStore.writePotential(equipment, newPotential)
             plugin.potentialLoreRenderer.render(equipment, newPotential)
-            plugin.cubeRollLogService.enqueue(
+            plugin.cubeRollLogger.enqueue(
                 CubeRollLogEvent(
                     playerUuid = player.uniqueId,
                     playerName = player.name,

@@ -126,7 +126,7 @@ class SelectionCubeController(
             )
 
             plugin.potentialStore.writePendingSelection(equipment, pendingSelection)
-            plugin.cubeRollLogService.enqueue(
+            plugin.cubeRollLogger.enqueue(
                 CubeRollLogEvent(
                     playerUuid = player.uniqueId,
                     playerName = player.name,
@@ -214,7 +214,7 @@ class SelectionCubeController(
         plugin.potentialStore.writePotential(equipment, selectedPotential)
         plugin.potentialStore.clearPendingSelection(equipment)
         plugin.potentialLoreRenderer.render(equipment, selectedPotential)
-        plugin.cubeRollLogService.enqueue(
+        plugin.cubeRollLogger.enqueue(
             CubeRollLogEvent(
                 playerUuid = player.uniqueId,
                 playerName = player.name,
@@ -300,7 +300,7 @@ class SelectionCubeController(
             )
 
             plugin.potentialStore.writePendingSelection(equipment, newPending)
-            plugin.cubeRollLogService.enqueue(
+            plugin.cubeRollLogger.enqueue(
                 CubeRollLogEvent(
                     playerUuid = player.uniqueId,
                     playerName = player.name,
