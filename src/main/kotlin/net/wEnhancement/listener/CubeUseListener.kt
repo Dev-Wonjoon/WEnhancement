@@ -51,7 +51,7 @@ class CubeUseListener(
                 )
             }
 
-            CubeBehavior.CHOOSE_OLD_OR_NEW -> {
+            CubeBehavior.SELECTION -> {
                 val hand = event.hand ?: return
                 SelectionCubeGui.open(
                     player,

@@ -1,10 +1,10 @@
-package net.wEnhancement.gui.cube
+package net.wEnhancement.cube
 
 import net.wEnhancement.WEnhancement
 import net.wEnhancement.gui.CubeActionHelper
 import net.wEnhancement.gui.CubeGuiHolder
 import net.wEnhancement.gui.InventoryReturn
-import net.wEnhancement.logging.CubeRollLogEvent
+import net.wEnhancement.gui.cube.SelectionCubeGui
 import net.wEnhancement.logging.CubeRollLogEventType
 import net.wEnhancement.options.ItemTypeDetector
 import net.wEnhancement.potential.PendingCubeSelection
@@ -15,7 +15,8 @@ import org.bukkit.inventory.ItemStack
 
 class SelectionCubeController(
     private val plugin: WEnhancement,
-    private val actionHelper: CubeActionHelper
+    private val actionHelper: CubeActionHelper,
+    private val selectionActionService: SelectionCubeActionService
 ) {
     private val layout
         get() = plugin.guiLayoutRegistry.selectionCube
@@ -74,36 +75,23 @@ class SelectionCubeController(
             return
         }
 
-        if (!holder.cube.canUseOnGrade(currentPotential.grade)) {
-            player.sendMessage("This cube cannot be used on that grade.")
-            return
-        }
-
-        val itemType = ItemTypeDetector.detect(equipment)
-        if (itemType == null) {
-            player.sendMessage("This item type cannot use potentials yet.")
-            return
-        }
-
-        val finalGrade = plugin.cubeRegistry.rollFinalGrade(
-            cube = holder.cube,
-            currentGrade = currentPotential.grade
+        val result = selectionActionService.generateCandidate(
+            SelectionCubeActionInput(
+                cube = holder.cube,
+                basePotential = currentPotential,
+                itemType = ItemTypeDetector.detect(equipment),
+                hasEnoughCubes = actionHelper.hasEnoughCubeInHand(
+                    player = player,
+                    hand = holder.hand,
+                    amount = holder.cube.consume
+                ),
+                logEventType = CubeRollLogEventType.SELECTION_GENERATED,
+                equipmentMaterial = equipment.type.name
+            )
         )
 
-        val newPotential = plugin.potentialRoller.roll(
-            grade = finalGrade,
-            itemType = itemType,
-            lineCount = currentPotential.lines.size,
-            allowDuplicateOptions = true
-        )
-
-        if (newPotential == null) {
-            player.sendMessage("No available potential options.")
-            return
-        }
-
-        if (!actionHelper.hasEnoughCubeInHand(player, holder.hand, holder.cube.consume)) {
-            player.sendMessage("Not enough cubes.")
+        if (result !is SelectionCubeActionResult.Success) {
+            sendSelectionActionFailure(player, result)
             return
         }
 
@@ -111,38 +99,28 @@ class SelectionCubeController(
             player = player,
             holder = holder,
             inventory = event.inventory,
-            gradeUp = finalGrade != currentPotential.grade
+            gradeUp = result.gradeUp,
         ) {
-            if(!actionHelper.consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+            if (!actionHelper.consumeCubeInHand(player, holder.hand, result.consumeAmount)) {
                 player.sendMessage("Not enough cubes.")
                 return@runRerollAnimation
             }
 
-            val pendingSelection = PendingCubeSelection(
-                cubeId = holder.cube.id,
-                cubeBehavior = holder.cube.behavior.name,
-                oldPotential = currentPotential,
-                newPotential = newPotential
-            )
+            plugin.potentialStore.writePendingSelection(equipment, result.pending)
 
-            plugin.potentialStore.writePendingSelection(equipment, pendingSelection)
-            plugin.cubeRollLogger.enqueue(
-                CubeRollLogEvent(
-                    playerUuid = player.uniqueId,
-                    playerName = player.name,
-                    eventType = CubeRollLogEventType.SELECTION_GENERATED,
-                    cubeId = holder.cube.id,
-                    cubeBehavior = holder.cube.behavior.name,
-                    itemType = itemType.name,
-                    equipmentMaterial = equipment.type.name,
-                    beforePotential = currentPotential,
-                    candidatePotential = newPotential,
-                    consumeAmount = holder.cube.consume
+            runCatching {
+                plugin.cubeRollLogger.enqueue(
+                    result.logSnapshot.toEvent(
+                        playerUuid = player.uniqueId,
+                        playerName = player.name,
+                    )
                 )
-            )
+            }.onFailure { error ->
+                plugin.logger.warning("Failed to enqueue cube roll log: ${error.message}")
+            }
 
             event.inventory.setItem(layout.equipmentSlot, null)
-            openSelectionResult(player, holder, equipment, pendingSelection)
+            openSelectionResult(player, holder, equipment, result.pending)
         }
     }
 
@@ -156,18 +134,18 @@ class SelectionCubeController(
             return
         }
 
-        if(!isMatchingPending(pending, holder)) {
+        if (!isMatchingPending(pending, holder)) {
             InventoryReturn.giveOrStore(plugin, player, equipment)
             return
         }
 
-        if(!plugin.isEnabled) {
+        if (!plugin.isEnabled) {
             storePendingSelectionEquipment(player, equipment, pending)
             return
         }
 
-        plugin.server.scheduler.runTask(plugin, Runnable{
-            if(!player.isOnline) {
+        plugin.server.scheduler.runTask(plugin, Runnable {
+            if (!player.isOnline) {
                 storePendingSelectionEquipment(player, equipment, pending)
                 return@Runnable
             }
@@ -199,45 +177,52 @@ class SelectionCubeController(
             return
         }
 
-        val selectedPotential = when (rawSlot) {
-            layout.keepOldSlot -> pending.oldPotential
-            layout.applyNewSlot -> pending.newPotential
+
+        val choice = when (rawSlot) {
+            layout.keepOldSlot -> SelectionCubeChoice.KEEP_OLD
+            layout.applyNewSlot -> SelectionCubeChoice.APPLY_NEW
             else -> return
         }
 
-        val logEventType = when (rawSlot) {
-            layout.keepOldSlot -> CubeRollLogEventType.SELECTION_KEEP_OLD
-            layout.applyNewSlot -> CubeRollLogEventType.SELECTION_APPLY_NEW
-            else -> return
+        val result = selectionActionService.select(
+            SelectionCubeSelectInput(
+                cube = holder.cube,
+                pending = pending,
+                choice = choice,
+                itemType = ItemTypeDetector.detect(equipment),
+                equipmentMaterial = equipment.type.name,
+            )
+        )
+
+        val success = when (result) {
+            is SelectionCubeSelectResult.Success -> result
         }
+
+        val selectedPotential = success.selectedPotential
 
         plugin.potentialStore.writePotential(equipment, selectedPotential)
         plugin.potentialStore.clearPendingSelection(equipment)
         plugin.potentialLoreRenderer.render(equipment, selectedPotential)
-        plugin.cubeRollLogger.enqueue(
-            CubeRollLogEvent(
-                playerUuid = player.uniqueId,
-                playerName = player.name,
-                eventType = logEventType,
-                cubeId = holder.cube.id,
-                cubeBehavior = holder.cube.behavior.name,
-                itemType = ItemTypeDetector.detect(equipment)?.name,
-                equipmentMaterial = equipment.type.name,
-                beforePotential = pending.oldPotential,
-                candidatePotential = pending.newPotential,
-                afterPotential = selectedPotential
+
+        runCatching {
+            plugin.cubeRollLogger.enqueue(
+                success.logSnapshot.toEvent(
+                    playerUuid = player.uniqueId,
+                    playerName = player.name,
+                )
             )
-        )
+        }.onFailure { error ->
+            plugin.logger.warning("Failed to enqueue cube roll log: ${error.message}")
+        }
 
         holder.selectionEquipment = null
         event.inventory.setItem(layout.equipmentSlot, null)
         InventoryReturn.giveOrStore(plugin, player, equipment)
 
         player.closeInventory()
-        if (rawSlot == layout.keepOldSlot) {
-            player.sendMessage("Kept the old potential.")
-        } else {
-            player.sendMessage("Applied the new potential.")
+        when (choice) {
+            SelectionCubeChoice.KEEP_OLD -> player.sendMessage("Kept the old potential.")
+            SelectionCubeChoice.APPLY_NEW -> player.sendMessage("Applied the new potential.")
         }
     }
 
@@ -248,75 +233,51 @@ class SelectionCubeController(
         equipment: ItemStack,
         pending: PendingCubeSelection
     ) {
-        if (!holder.cube.canUseOnGrade(pending.oldPotential.grade)) {
-            player.sendMessage("This cube cannot be used on that grade.")
-            return
-        }
-
-        val itemType = ItemTypeDetector.detect(equipment)
-        if (itemType == null) {
-            player.sendMessage("This item type cannot use potentials yet.")
-            return
-        }
-
-        val finalGrade = plugin.cubeRegistry.rollFinalGrade(
-            cube = holder.cube,
-            currentGrade = pending.oldPotential.grade
+        val result = selectionActionService.generateCandidate(
+            SelectionCubeActionInput(
+                cube = holder.cube,
+                basePotential = pending.oldPotential,
+                itemType = ItemTypeDetector.detect(equipment),
+                hasEnoughCubes = actionHelper.hasEnoughCubeInHand(
+                    player = player,
+                    hand = holder.hand,
+                    amount = holder.cube.consume
+                ),
+                logEventType = CubeRollLogEventType.SELECTION_REROLL_CANDIDATE,
+                equipmentMaterial = equipment.type.name,
+            )
         )
 
-        val newPotential = plugin.potentialRoller.roll(
-            grade = finalGrade,
-            itemType = itemType,
-            lineCount = pending.oldPotential.lines.size,
-            allowDuplicateOptions = true
-        )
-
-        if (newPotential == null) {
-            player.sendMessage("No available potential options.")
+        if (result !is SelectionCubeActionResult.Success) {
+            sendSelectionActionFailure(player, result)
             return
         }
-
-        if (!actionHelper.hasEnoughCubeInHand(player, holder.hand, holder.cube.consume)) {
-            player.sendMessage("Not enough cubes.")
-            return
-        }
-
         actionHelper.runRerollAnimation(
             player = player,
             holder = holder,
             inventory = inventory,
-            gradeUp = finalGrade != pending.oldPotential.grade
+            gradeUp = result.gradeUp
         ) {
-            if(!actionHelper.consumeCubeInHand(player, holder.hand, holder.cube.consume)) {
+            if (!actionHelper.consumeCubeInHand(player, holder.hand, result.consumeAmount)) {
                 player.sendMessage("Not enough cubes.")
                 return@runRerollAnimation
             }
 
-            val newPending = PendingCubeSelection(
-                cubeId = holder.cube.id,
-                cubeBehavior = holder.cube.behavior.name,
-                oldPotential = pending.oldPotential,
-                newPotential = newPotential,
-            )
+            plugin.potentialStore.writePendingSelection(equipment, result.pending)
 
-            plugin.potentialStore.writePendingSelection(equipment, newPending)
-            plugin.cubeRollLogger.enqueue(
-                CubeRollLogEvent(
-                    playerUuid = player.uniqueId,
-                    playerName = player.name,
-                    eventType = CubeRollLogEventType.SELECTION_REROLL_CANDIDATE,
-                    cubeId = holder.cube.id,
-                    cubeBehavior = holder.cube.behavior.name,
-                    itemType = itemType.name,
-                    equipmentMaterial = equipment.type.name,
-                    beforePotential = pending.oldPotential,
-                    candidatePotential = newPotential,
-                    consumeAmount = holder.cube.consume
+            runCatching {
+                plugin.cubeRollLogger.enqueue(
+                    result.logSnapshot.toEvent(
+                        playerUuid = player.uniqueId,
+                        playerName = player.name,
+                    )
                 )
-            )
+            }.onFailure { error ->
+                plugin.logger.warning("Failed to enqueue cube roll log: ${error.message}")
+            }
 
             holder.selectionEquipment = null
-            openSelectionResult(player, holder, equipment, newPending)
+            openSelectionResult(player, holder, equipment, result.pending)
             player.sendMessage("Selection cube candidate has been rerolled.")
         }
     }
@@ -380,5 +341,39 @@ class SelectionCubeController(
     ): Boolean {
         return pending.cubeId == holder.cube.id &&
                 pending.cubeBehavior == holder.cube.behavior.name
+    }
+}
+
+private fun sendSelectionActionFailure(
+    player: Player,
+    result: SelectionCubeActionResult
+) {
+    when (result) {
+        SelectionCubeActionResult.NoPotential -> {
+            player.sendMessage("This equipment has no potential yet.")
+            return
+        }
+
+        SelectionCubeActionResult.CubeCannotUseOnGrade -> {
+            player.sendMessage("This cube cannot be used on that grade.")
+            return
+        }
+
+        SelectionCubeActionResult.UnsupportedItemType -> {
+            player.sendMessage("This item type cannot use potentials yet.")
+            return
+        }
+
+        SelectionCubeActionResult.NotEnoughCubes -> {
+            player.sendMessage("Not enough cubes.")
+            return
+        }
+
+        SelectionCubeActionResult.NoAvailableOptions -> {
+            player.sendMessage("No available potential options.")
+            return
+        }
+
+        is SelectionCubeActionResult.Success -> Unit
     }
 }

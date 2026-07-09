@@ -1,22 +1,21 @@
 package net.wEnhancement.gui
 
 import net.wEnhancement.WEnhancement
-import net.wEnhancement.gui.cube.LockingCubeController
-import net.wEnhancement.cube.RerollCubeController
-import net.wEnhancement.gui.cube.SelectionCubeController
+import net.wEnhancement.gui.cube.LockingGuiHandler
+import net.wEnhancement.gui.cube.RerollGuiHandler
+import net.wEnhancement.gui.cube.SelectionGuiHandler
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryDragEvent
-import java.util.UUID
 
 class CubeGuiListener(
     private val plugin: WEnhancement,
-    private val rerollController: RerollCubeController,
-    private val selectionCubeController: SelectionCubeController,
-    private val lockingController: LockingCubeController,
+    private val rerollGuiListener: RerollGuiHandler,
+    private val selectionGuiHandler: SelectionGuiHandler,
+    private val lockingGuiHandler: LockingGuiHandler
 ) : Listener {
     private val rerollLayout
         get() = plugin.guiLayoutRegistry.rerollCube
@@ -26,15 +25,6 @@ class CubeGuiListener(
 
     private val lockingLayout
         get() = plugin.guiLayoutRegistry.lockingCube
-
-    private val actionHelper = CubeActionHelper(plugin)
-    private val rerollController = RerollCubeController(
-        plugin = plugin,
-        actionHelper = actionHelper,
-        rerollActionService = plugin.rerollCubeActionService
-    )
-    private val selectionController = SelectionCubeController(plugin, actionHelper)
-    private val lockingCubeController = LockingCubeController(plugin, actionHelper)
 
     @EventHandler
     fun onInventoryClick(event: InventoryClickEvent) {
@@ -57,9 +47,9 @@ class CubeGuiListener(
         }
 
         when (holder.type) {
-            CubeGuiType.REROLL -> rerollController.handleClick(event, holder, rawSlot)
-            CubeGuiType.SELECTION -> selectionController.handleClick(event, holder, rawSlot)
-            CubeGuiType.LOCKING -> lockingCubeController.handleClick(event, holder, rawSlot)
+            CubeGuiType.REROLL -> rerollGuiListener.handleClick(event, holder, rawSlot)
+            CubeGuiType.SELECTION -> selectionGuiHandler.handleClick(event, holder, rawSlot)
+            CubeGuiType.LOCKING -> lockingGuiHandler.handleClick(event, holder, rawSlot)
         }
     }
 
@@ -107,7 +97,7 @@ class CubeGuiListener(
         if (holder.type == CubeGuiType.SELECTION && holder.pendingSelection != null && item != null && !item.type.isAir) {
             holder.selectionEquipment = null
             event.inventory.setItem(equipmentSlot, null)
-            selectionController.reopenSelectionResult(player, holder, item)
+            selectionGuiHandler.reopenSelectionResult(player, holder, item)
             return
         }
 

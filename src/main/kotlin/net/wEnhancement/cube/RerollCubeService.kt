@@ -1,5 +1,7 @@
 package net.wEnhancement.cube
 
+import net.wEnhancement.logging.CubeRollLogEventType
+import net.wEnhancement.logging.CubeRollLogSnapshot
 import net.wEnhancement.options.ItemType
 import net.wEnhancement.potential.PotentialGrade
 import net.wEnhancement.potential.RolledPotential
@@ -39,7 +41,17 @@ class RerollCubeActionService(
             afterPotential = newPotential,
             itemType = itemType,
             consumeAmount = input.cube.consume,
-            gradeUp = finalGrade != currentPotential.grade
+            gradeUp = finalGrade != currentPotential.grade,
+            logSnapshot = CubeRollLogSnapshot(
+                eventType = CubeRollLogEventType.REROLL_APPLY,
+                cubeId = input.cube.id,
+                cubeBehavior = input.cube.behavior.name,
+                itemType = itemType.name,
+                equipmentMaterial = input.equipmentMaterial,
+                beforePotential = currentPotential,
+                afterPotential = newPotential,
+                consumeAmount = input.cube.consume,
+            )
         )
     }
 
@@ -50,7 +62,8 @@ data class RerollCubeActionInput(
     val currentPotential: RolledPotential?,
     val hasPendingSelection: Boolean,
     val itemType: ItemType?,
-    val hasEnoughCubes: Boolean
+    val hasEnoughCubes: Boolean,
+    val equipmentMaterial: String
 )
 
 sealed interface RerollCubeActionResult {
@@ -66,6 +79,7 @@ sealed interface RerollCubeActionResult {
         val afterPotential: RolledPotential,
         val itemType: ItemType,
         val consumeAmount: Int,
-        val gradeUp: Boolean
+        val gradeUp: Boolean,
+        val logSnapshot: CubeRollLogSnapshot,
     ) : RerollCubeActionResult
 }

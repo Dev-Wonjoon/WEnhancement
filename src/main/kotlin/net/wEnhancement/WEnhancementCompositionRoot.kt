@@ -3,8 +3,11 @@ package net.wEnhancement
 import net.wEnhancement.command.CubeCommand
 import net.wEnhancement.cube.CubeItemService
 import net.wEnhancement.cube.CubeRegistry
+import net.wEnhancement.cube.LockingCubeController
+import net.wEnhancement.cube.LockingCubeService
 import net.wEnhancement.cube.RerollCubeActionService
 import net.wEnhancement.cube.RerollCubeController
+import net.wEnhancement.cube.SelectionCubeActionService
 import net.wEnhancement.gui.CubeActionHelper
 import net.wEnhancement.gui.CubeGuiListener
 import net.wEnhancement.gui.GuiAnimationRegistry
@@ -13,8 +16,11 @@ import net.wEnhancement.gui.GuiItemRegistry
 import net.wEnhancement.gui.GuiLayoutRegistry
 import net.wEnhancement.gui.UnlockGui
 import net.wEnhancement.gui.UnlockGuiListener
-import net.wEnhancement.gui.cube.LockingCubeController
-import net.wEnhancement.gui.cube.SelectionCubeController
+import net.wEnhancement.cube.SelectionCubeController
+import net.wEnhancement.gui.cube.LockingGuiHandler
+import net.wEnhancement.gui.cube.RerollGuiHandler
+import net.wEnhancement.gui.cube.SelectionGuiHandler
+import net.wEnhancement.logging.CubeRollEventPublisher
 import net.wEnhancement.item.ItemRecoveryService
 import net.wEnhancement.listener.CubeUseListener
 import net.wEnhancement.listener.ItemRecoveryListener
@@ -41,6 +47,10 @@ class WEnhancementCompositionRoot(
         val cubeRollLogger = CubeRollLoggerFactory.create(
             CubeRollHttpLoggerConfig.from(plugin.config)
         )
+        val cubeRollEventPublisher = CubeRollEventPublisher(
+            cubeRollLogger = cubeRollLogger,
+            logger = plugin.logger,
+        )
 
         val potentialLoreRenderer = PotentialLoreRenderer(plugin, optionRegistry)
         val ecoStatApplier = EcoStatApplier(plugin)
@@ -60,7 +70,9 @@ class WEnhancementCompositionRoot(
 
         val unlockItemService = UnlockItemService(plugin, unlockRegistry)
 
-        val rerollCubeActionService = RerollCubeActionService(
+        val cubeActionHelper = CubeActionHelper(plugin)
+
+        val rerollCubeService = RerollCubeActionService(
             finalGradeRoller = cubeRegistry::rollFinalGrade,
             potentialRoller = { grade, itemType, lineCount ->
                 potentialRoller.roll(
@@ -72,26 +84,65 @@ class WEnhancementCompositionRoot(
             }
         )
 
-        val cubeActionHelper = CubeActionHelper(plugin)
+        val selectionActionService = SelectionCubeActionService(
+            finalGradeRoller = cubeRegistry::rollFinalGrade,
+            potentialRoller = { grade, itemType, lineCount ->
+                potentialRoller.roll(
+                    grade = grade,
+                    itemType = itemType,
+                    lineCount = lineCount,
+                    allowDuplicateOptions = true
+                )
+            }
+        )
+
+        val lockingCubeService = LockingCubeService(
+            finalGradeRoller = cubeRegistry::rollFinalGrade,
+            potentialRoller = { current, itemType, lockedLineIndexes ->
+                potentialRoller.rerollUnlockedLines(
+                    current = current,
+                    itemType = itemType,
+                    lockedLineIndexes = lockedLineIndexes,
+                    allowDuplicateOptions = true,
+                )
+            }
+        )
 
         val rerollController = RerollCubeController(
+            rerollActionService = rerollCubeService,
+        )
+
+        val selectionController = SelectionCubeController(
+            plugin = plugin,
+            actionHelper = cubeActionHelper,
+            selectionActionService = selectionActionService,
+        )
+
+        val lockingController = LockingCubeController(
+            lockingCubeService = lockingCubeService,
+        )
+
+        val rerollGuiHandler = RerollGuiHandler(
             layoutRegistry = guiLayoutRegistry,
             potentialStore = potentialStore,
             potentialLoreRenderer = potentialLoreRenderer,
-            cubeRollLogger = cubeRollLogger,
-            pluginLogger = plugin.logger,
+            cubeRollEventPublisher = cubeRollEventPublisher,
             actionHelper = cubeActionHelper,
-            rerollActionService = rerollCubeActionService
+            controller = rerollController,
         )
-
-        val selectionController = SelectionCubeController(plugin, cubeActionHelper)
-        val lockingController = LockingCubeController(plugin, cubeActionHelper)
 
         val cubeGuiListener = CubeGuiListener(
             plugin = plugin,
-            rerollController = rerollController,
-            selectionController = selectionController,
-            lockingCubeController = lockingController
+            rerollGuiListener = rerollGuiHandler,
+            selectionGuiHandler = SelectionGuiHandler(selectionController),
+            lockingGuiHandler = LockingGuiHandler(
+                layoutRegistry = guiLayoutRegistry,
+                potentialStore = potentialStore,
+                potentialLoreRenderer = potentialLoreRenderer,
+                cubeRollEventPublisher = cubeRollEventPublisher,
+                actionHelper = cubeActionHelper,
+                controller = lockingController,
+            ),
         )
 
         val cubeCommand = CubeCommand(plugin)
@@ -125,13 +176,14 @@ class WEnhancementCompositionRoot(
             guiAnimationRegistry = guiAnimationRegistry,
             guiAnimationService = guiAnimationService,
             cubeRollLogger = cubeRollLogger,
-            rerollCubeActionService = rerollCubeActionService,
+            rerollCubeActionService = rerollCubeService,
             cubeCommand = cubeCommand,
             cubeGuiListener = cubeGuiListener,
             cubeUseListener = CubeUseListener(plugin),
             itemRecoveryListener = ItemRecoveryListener(plugin),
             potentialStatSyncListener = PotentialStatSyncListener(plugin),
-            unlockGuiListener = UnlockGuiListener(plugin)
+            unlockGuiListener = UnlockGuiListener(plugin),
+            runtimeReloader = runtimeReloader,
         )
     }
 }

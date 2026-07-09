@@ -2,7 +2,7 @@ package net.wEnhancement.cube
 
 enum class CubeBehavior {
     REROLL,
-    CHOOSE_OLD_OR_NEW,
+    SELECTION,
     LOCKED_LINE_REROLL;
 
     companion object {
