@@ -5,9 +5,9 @@ import net.wEnhancement.cube.CubeItemService
 import net.wEnhancement.cube.CubeRegistry
 import net.wEnhancement.cube.LockingCubeController
 import net.wEnhancement.cube.LockingCubeService
-import net.wEnhancement.cube.RerollCubeActionService
 import net.wEnhancement.cube.RerollCubeController
-import net.wEnhancement.cube.SelectionCubeActionService
+import net.wEnhancement.cube.RerollCubeService
+import net.wEnhancement.cube.SelectionCubeService
 import net.wEnhancement.gui.CubeActionHelper
 import net.wEnhancement.gui.CubeGuiListener
 import net.wEnhancement.gui.GuiAnimationRegistry
@@ -72,7 +72,7 @@ class WEnhancementCompositionRoot(
 
         val cubeActionHelper = CubeActionHelper(plugin)
 
-        val rerollCubeService = RerollCubeActionService(
+        val rerollCubeService = RerollCubeService(
             finalGradeRoller = cubeRegistry::rollFinalGrade,
             potentialRoller = { grade, itemType, lineCount ->
                 potentialRoller.roll(
@@ -84,7 +84,7 @@ class WEnhancementCompositionRoot(
             }
         )
 
-        val selectionActionService = SelectionCubeActionService(
+        val selectionCubeService = SelectionCubeService(
             finalGradeRoller = cubeRegistry::rollFinalGrade,
             potentialRoller = { grade, itemType, lineCount ->
                 potentialRoller.roll(
@@ -109,13 +109,11 @@ class WEnhancementCompositionRoot(
         )
 
         val rerollController = RerollCubeController(
-            rerollActionService = rerollCubeService,
+            rerollService = rerollCubeService,
         )
 
         val selectionController = SelectionCubeController(
-            plugin = plugin,
-            actionHelper = cubeActionHelper,
-            selectionActionService = selectionActionService,
+            selectionService = selectionCubeService,
         )
 
         val lockingController = LockingCubeController(
@@ -134,7 +132,12 @@ class WEnhancementCompositionRoot(
         val cubeGuiListener = CubeGuiListener(
             plugin = plugin,
             rerollGuiListener = rerollGuiHandler,
-            selectionGuiHandler = SelectionGuiHandler(selectionController),
+            selectionGuiHandler = SelectionGuiHandler(
+                plugin = plugin,
+                actionHelper = cubeActionHelper,
+                controller = selectionController,
+                cubeRollEventPublisher = cubeRollEventPublisher,
+            ),
             lockingGuiHandler = LockingGuiHandler(
                 layoutRegistry = guiLayoutRegistry,
                 potentialStore = potentialStore,
@@ -176,13 +179,15 @@ class WEnhancementCompositionRoot(
             guiAnimationRegistry = guiAnimationRegistry,
             guiAnimationService = guiAnimationService,
             cubeRollLogger = cubeRollLogger,
-            rerollCubeActionService = rerollCubeService,
             cubeCommand = cubeCommand,
             cubeGuiListener = cubeGuiListener,
             cubeUseListener = CubeUseListener(plugin),
             itemRecoveryListener = ItemRecoveryListener(plugin),
             potentialStatSyncListener = PotentialStatSyncListener(plugin),
-            unlockGuiListener = UnlockGuiListener(plugin),
+            unlockGuiListener = UnlockGuiListener(
+                plugin = plugin,
+                cubeRollEventPublisher = cubeRollEventPublisher,
+            ),
             runtimeReloader = runtimeReloader,
         )
     }

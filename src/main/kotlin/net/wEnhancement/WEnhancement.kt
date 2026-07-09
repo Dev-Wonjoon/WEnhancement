@@ -3,7 +3,6 @@ package net.wEnhancement
 import net.wEnhancement.gui.CubeGuiHolder
 import net.wEnhancement.cube.CubeItemService
 import net.wEnhancement.cube.CubeRegistry
-import net.wEnhancement.cube.RerollCubeActionService
 import net.wEnhancement.gui.GuiAnimationRegistry
 import net.wEnhancement.gui.GuiAnimationService
 import net.wEnhancement.gui.CubeGuiType
@@ -78,9 +77,6 @@ class WEnhancement : JavaPlugin() {
     lateinit var cubeRollLogger: CubeRollLogger
         private set
 
-    lateinit var rerollCubeActionService: RerollCubeActionService
-        private set
-
     override fun onEnable() {
         saveDefaultConfig()
 
@@ -127,7 +123,6 @@ class WEnhancement : JavaPlugin() {
         guiAnimationRegistry = components.guiAnimationRegistry
         guiAnimationService = components.guiAnimationService
         cubeRollLogger = components.cubeRollLogger
-        rerollCubeActionService = components.rerollCubeActionService
     }
 
     private fun recoverOpenGuiItems() {

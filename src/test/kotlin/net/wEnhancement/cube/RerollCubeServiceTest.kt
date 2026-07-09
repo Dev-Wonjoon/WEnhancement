@@ -9,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class RerollCubeUseCaseTest {
+class RerollCubeServiceTest {
 
     @Test
     fun `reroll returns success with rolled potential`() {
@@ -32,7 +32,7 @@ class RerollCubeUseCaseTest {
             gradeUpChances = mapOf(PotentialGrade.RARE to 1.0),
         )
 
-        val useCase = RerollCubeUseCase(
+        val service = RerollCubeService(
             finalGradeRoller = { _, _ -> PotentialGrade.EPIC },
             potentialRoller = { grade, itemType, lineCount ->
                 assertEquals(PotentialGrade.EPIC, grade)
@@ -43,10 +43,15 @@ class RerollCubeUseCaseTest {
         )
 
         // when
-        val result = useCase.reroll(
-            cube = cube,
-            currentPotential = current,
-            itemType = ItemType.WEAPON
+        val result = service.reroll(
+            RerollCubeInput(
+                cube = cube,
+                currentPotential = current,
+                hasPendingSelection = false,
+                itemType = ItemType.WEAPON,
+                hasEnoughCubes = true,
+                equipmentMaterial = "DIAMOND_SWORD",
+            )
         )
 
         // then
@@ -73,16 +78,21 @@ class RerollCubeUseCaseTest {
             gradeUpChances = emptyMap()
         )
 
-        val useCase = RerollCubeUseCase(
+        val service = RerollCubeService(
             finalGradeRoller = { _, currentGrade -> currentGrade },
             potentialRoller = { _, _, _ -> error("should not roll") }
         )
 
         // when
-        val result = useCase.reroll(
-            cube = cube,
-            currentPotential = current,
-            itemType = ItemType.WEAPON
+        val result = service.reroll(
+            RerollCubeInput(
+                cube = cube,
+                currentPotential = current,
+                hasPendingSelection = false,
+                itemType = ItemType.WEAPON,
+                hasEnoughCubes = true,
+                equipmentMaterial = "DIAMOND_SWORD",
+            )
         )
 
         // then
@@ -105,16 +115,21 @@ class RerollCubeUseCaseTest {
             gradeUpChances = emptyMap()
         )
 
-        val useCase = RerollCubeUseCase(
+        val service = RerollCubeService(
             finalGradeRoller = { _, currentGrade -> currentGrade },
             potentialRoller = { _, _, _ -> null }
         )
 
         // when
-        val result = useCase.reroll(
-            cube = cube,
-            currentPotential = current,
-            itemType = ItemType.WEAPON
+        val result = service.reroll(
+            RerollCubeInput(
+                cube = cube,
+                currentPotential = current,
+                hasPendingSelection = false,
+                itemType = ItemType.WEAPON,
+                hasEnoughCubes = true,
+                equipmentMaterial = "DIAMOND_SWORD",
+            )
         )
 
         // then

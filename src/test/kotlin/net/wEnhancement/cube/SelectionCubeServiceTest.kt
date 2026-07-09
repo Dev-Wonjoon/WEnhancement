@@ -1,5 +1,6 @@
 package net.wEnhancement.cube
 
+import net.wEnhancement.logging.CubeRollLogEventType
 import net.wEnhancement.options.ItemType
 import net.wEnhancement.potential.PotentialGrade
 import net.wEnhancement.potential.PotentialLine
@@ -9,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class SelectionCubeActionServiceTest {
+class SelectionCubeServiceTest {
 
     @Test
     fun `generate candidate returns success with pending selection`() {
@@ -22,7 +23,7 @@ class SelectionCubeActionServiceTest {
             lines = listOf(PotentialLine("attack_damage", 3))
         )
 
-        val service = SelectionCubeActionService(
+        val service = SelectionCubeService(
             finalGradeRoller = { _, currentGrade ->
                 assertEquals(PotentialGrade.RARE, currentGrade)
                 PotentialGrade.EPIC
@@ -36,15 +37,17 @@ class SelectionCubeActionServiceTest {
         )
 
         val result = service.generateCandidate(
-            SelectionCubeActionInput(
+            SelectionCubeCandidateInput(
                 cube = testCube(allowedGrades = setOf(PotentialGrade.RARE)),
                 basePotential = current,
                 itemType = ItemType.WEAPON,
-                hasEnoughCubes = true
+                hasEnoughCubes = true,
+                logEventType = CubeRollLogEventType.SELECTION_GENERATED,
+                equipmentMaterial = "DIAMOND_SWORD"
             )
         )
 
-        val success = assertIs<SelectionCubeActionResult.Success>(result)
+        val success = assertIs<SelectionCubeCandidateResult.Success>(result)
         assertEquals(current, success.pending.oldPotential)
         assertEquals(candidate, success.pending.newPotential)
         assertEquals("black_cube", success.pending.cubeId)
@@ -57,80 +60,90 @@ class SelectionCubeActionServiceTest {
     @Test
     fun `generate candidate fails when base potential is missing`() {
         val result = testService().generateCandidate(
-            SelectionCubeActionInput(
+            SelectionCubeCandidateInput(
                 cube = testCube(allowedGrades = setOf(PotentialGrade.RARE)),
                 basePotential = null,
                 itemType = ItemType.WEAPON,
-                hasEnoughCubes = true
+                hasEnoughCubes = true,
+                logEventType = CubeRollLogEventType.SELECTION_GENERATED,
+                equipmentMaterial = "DIAMOND_SWORD"
             )
         )
 
-        assertEquals(SelectionCubeActionResult.NoPotential, result)
+        assertEquals(SelectionCubeCandidateResult.NoPotential, result)
     }
 
     @Test
     fun `generate candidate fails when cube cannot be used on grade`() {
         val result = testService().generateCandidate(
-            SelectionCubeActionInput(
+            SelectionCubeCandidateInput(
                 cube = testCube(allowedGrades = setOf(PotentialGrade.RARE)),
                 basePotential = potential(PotentialGrade.LEGENDARY),
                 itemType = ItemType.WEAPON,
-                hasEnoughCubes = true
+                hasEnoughCubes = true,
+                logEventType = CubeRollLogEventType.SELECTION_GENERATED,
+                equipmentMaterial = "DIAMOND_SWORD"
             )
         )
 
-        assertEquals(SelectionCubeActionResult.CubeCannotUseOnGrade, result)
+        assertEquals(SelectionCubeCandidateResult.CubeCannotUseOnGrade, result)
     }
 
     @Test
     fun `generate candidate fails when item type is unsupported`() {
         val result = testService().generateCandidate(
-            SelectionCubeActionInput(
+            SelectionCubeCandidateInput(
                 cube = testCube(allowedGrades = setOf(PotentialGrade.RARE)),
                 basePotential = potential(PotentialGrade.RARE),
                 itemType = null,
-                hasEnoughCubes = true
+                hasEnoughCubes = true,
+                logEventType = CubeRollLogEventType.SELECTION_GENERATED,
+                equipmentMaterial = "DIAMOND_SWORD"
             )
         )
 
-        assertEquals(SelectionCubeActionResult.UnsupportedItemType, result)
+        assertEquals(SelectionCubeCandidateResult.UnsupportedItemType, result)
     }
 
     @Test
     fun `generate candidate fails when cube amount is not enough`() {
         val result = testService().generateCandidate(
-            SelectionCubeActionInput(
+            SelectionCubeCandidateInput(
                 cube = testCube(allowedGrades = setOf(PotentialGrade.RARE)),
                 basePotential = potential(PotentialGrade.RARE),
                 itemType = ItemType.WEAPON,
-                hasEnoughCubes = false
+                hasEnoughCubes = false,
+                logEventType = CubeRollLogEventType.SELECTION_GENERATED,
+                equipmentMaterial = "DIAMOND_SWORD"
             )
         )
 
-        assertEquals(SelectionCubeActionResult.NotEnoughCubes, result)
+        assertEquals(SelectionCubeCandidateResult.NotEnoughCubes, result)
     }
 
     @Test
     fun `generate candidate fails when potential roller returns null`() {
-        val service = SelectionCubeActionService(
+        val service = SelectionCubeService(
             finalGradeRoller = { _, currentGrade -> currentGrade },
             potentialRoller = { _, _, _ -> null }
         )
 
         val result = service.generateCandidate(
-            SelectionCubeActionInput(
+            SelectionCubeCandidateInput(
                 cube = testCube(allowedGrades = setOf(PotentialGrade.RARE)),
                 basePotential = potential(PotentialGrade.RARE),
                 itemType = ItemType.WEAPON,
-                hasEnoughCubes = true
+                hasEnoughCubes = true,
+                logEventType = CubeRollLogEventType.SELECTION_GENERATED,
+                equipmentMaterial = "DIAMOND_SWORD"
             )
         )
 
-        assertEquals(SelectionCubeActionResult.NoAvailableOptions, result)
+        assertEquals(SelectionCubeCandidateResult.NoAvailableOptions, result)
     }
 
-    private fun testService(): SelectionCubeActionService {
-        return SelectionCubeActionService(
+    private fun testService(): SelectionCubeService {
+        return SelectionCubeService(
             finalGradeRoller = { _, currentGrade -> currentGrade },
             potentialRoller = { grade, _, _ ->
                 RolledPotential(

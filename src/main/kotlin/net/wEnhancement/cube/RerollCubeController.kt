@@ -5,12 +5,12 @@ import net.wEnhancement.options.ItemType
 import net.wEnhancement.potential.RolledPotential
 
 class RerollCubeController(
-    private val rerollActionService: RerollCubeActionService,
+    private val rerollService: RerollCubeService,
 ) {
     fun reroll(command: RerollCubeCommand): RerollCubeResponse {
         return when (
-            val result = rerollActionService.reroll(
-                RerollCubeActionInput(
+            val result = rerollService.reroll(
+                RerollCubeInput(
                     cube = command.cube,
                     currentPotential = command.currentPotential,
                     hasPendingSelection = command.hasPendingSelection,
@@ -20,13 +20,13 @@ class RerollCubeController(
                 )
             )
         ) {
-            RerollCubeActionResult.PendingSelectionExists -> RerollCubeResponse.PendingSelectionExists
-            RerollCubeActionResult.NoPotential -> RerollCubeResponse.NoPotential
-            RerollCubeActionResult.CubeCannotUseOnGrade -> RerollCubeResponse.CubeCannotUseOnGrade
-            RerollCubeActionResult.UnsupportedItemType -> RerollCubeResponse.UnsupportedItemType
-            RerollCubeActionResult.NotEnoughCubes -> RerollCubeResponse.NotEnoughCubes
-            RerollCubeActionResult.NoAvailableOptions -> RerollCubeResponse.NoAvailableOptions
-            is RerollCubeActionResult.Success -> RerollCubeResponse.Success(
+            RerollCubeResult.PendingSelectionExists -> RerollCubeResponse.PendingSelectionExists
+            RerollCubeResult.NoPotential -> RerollCubeResponse.NoPotential
+            RerollCubeResult.CubeCannotUseOnGrade -> RerollCubeResponse.CubeCannotUseOnGrade
+            RerollCubeResult.UnsupportedItemType -> RerollCubeResponse.UnsupportedItemType
+            RerollCubeResult.NotEnoughCubes -> RerollCubeResponse.NotEnoughCubes
+            RerollCubeResult.NoAvailableOptions -> RerollCubeResponse.NoAvailableOptions
+            is RerollCubeResult.Success -> RerollCubeResponse.Success(
                 afterPotential = result.afterPotential,
                 consumeAmount = result.consumeAmount,
                 gradeUp = result.gradeUp,

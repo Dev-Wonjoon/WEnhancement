@@ -6,27 +6,27 @@ import net.wEnhancement.options.ItemType
 import net.wEnhancement.potential.PotentialGrade
 import net.wEnhancement.potential.RolledPotential
 
-class RerollCubeActionService(
+class RerollCubeService(
     private val finalGradeRoller: (CubeDefinition, PotentialGrade) -> PotentialGrade,
     private val potentialRoller: (PotentialGrade, ItemType, Int) -> RolledPotential?
 ) {
-    fun reroll(input: RerollCubeActionInput): RerollCubeActionResult {
+    fun reroll(input: RerollCubeInput): RerollCubeResult {
         if(input.hasPendingSelection) {
-            return RerollCubeActionResult.PendingSelectionExists
+            return RerollCubeResult.PendingSelectionExists
         }
 
         val currentPotential = input.currentPotential
-            ?: return RerollCubeActionResult.NoPotential
+            ?: return RerollCubeResult.NoPotential
 
         if(!input.cube.canUseOnGrade(currentPotential.grade)) {
-            return RerollCubeActionResult.CubeCannotUseOnGrade
+            return RerollCubeResult.CubeCannotUseOnGrade
         }
 
         val itemType = input.itemType
-            ?: return RerollCubeActionResult.UnsupportedItemType
+            ?: return RerollCubeResult.UnsupportedItemType
 
         if(!input.hasEnoughCubes) {
-            return RerollCubeActionResult.NotEnoughCubes
+            return RerollCubeResult.NotEnoughCubes
         }
 
         val finalGrade = finalGradeRoller(input.cube, currentPotential.grade)
@@ -34,9 +34,9 @@ class RerollCubeActionService(
             finalGrade,
             itemType,
             currentPotential.lines.size
-        ) ?: return RerollCubeActionResult.NoAvailableOptions
+        ) ?: return RerollCubeResult.NoAvailableOptions
 
-        return RerollCubeActionResult.Success(
+        return RerollCubeResult.Success(
             beforePotential = currentPotential,
             afterPotential = newPotential,
             itemType = itemType,
@@ -57,7 +57,7 @@ class RerollCubeActionService(
 
 }
 
-data class RerollCubeActionInput(
+data class RerollCubeInput(
     val cube: CubeDefinition,
     val currentPotential: RolledPotential?,
     val hasPendingSelection: Boolean,
@@ -66,13 +66,13 @@ data class RerollCubeActionInput(
     val equipmentMaterial: String
 )
 
-sealed interface RerollCubeActionResult {
-    data object PendingSelectionExists : RerollCubeActionResult
-    data object NoPotential : RerollCubeActionResult
-    data object CubeCannotUseOnGrade : RerollCubeActionResult
-    data object UnsupportedItemType : RerollCubeActionResult
-    data object NotEnoughCubes : RerollCubeActionResult
-    data object NoAvailableOptions : RerollCubeActionResult
+sealed interface RerollCubeResult {
+    data object PendingSelectionExists : RerollCubeResult
+    data object NoPotential : RerollCubeResult
+    data object CubeCannotUseOnGrade : RerollCubeResult
+    data object UnsupportedItemType : RerollCubeResult
+    data object NotEnoughCubes : RerollCubeResult
+    data object NoAvailableOptions : RerollCubeResult
 
     data class Success(
         val beforePotential: RolledPotential,
@@ -81,5 +81,5 @@ sealed interface RerollCubeActionResult {
         val consumeAmount: Int,
         val gradeUp: Boolean,
         val logSnapshot: CubeRollLogSnapshot,
-    ) : RerollCubeActionResult
+    ) : RerollCubeResult
 }

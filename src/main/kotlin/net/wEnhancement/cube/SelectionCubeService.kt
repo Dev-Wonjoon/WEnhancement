@@ -7,23 +7,23 @@ import net.wEnhancement.potential.PendingCubeSelection
 import net.wEnhancement.potential.PotentialGrade
 import net.wEnhancement.potential.RolledPotential
 
-class SelectionCubeActionService(
+class SelectionCubeService(
     private val finalGradeRoller: (CubeDefinition, PotentialGrade) -> PotentialGrade,
     private val potentialRoller: (PotentialGrade, ItemType, Int) -> RolledPotential?
 ) {
-    fun generateCandidate(input: SelectionCubeActionInput): SelectionCubeActionResult {
+    fun generateCandidate(input: SelectionCubeCandidateInput): SelectionCubeCandidateResult {
         val basePotential = input.basePotential
-            ?: return SelectionCubeActionResult.NoPotential
+            ?: return SelectionCubeCandidateResult.NoPotential
 
         if(!input.cube.canUseOnGrade(basePotential.grade)) {
-            return SelectionCubeActionResult.CubeCannotUseOnGrade
+            return SelectionCubeCandidateResult.CubeCannotUseOnGrade
         }
 
         val itemType = input.itemType
-            ?: return SelectionCubeActionResult.UnsupportedItemType
+            ?: return SelectionCubeCandidateResult.UnsupportedItemType
 
         if(!input.hasEnoughCubes) {
-            return SelectionCubeActionResult.NotEnoughCubes
+            return SelectionCubeCandidateResult.NotEnoughCubes
         }
 
         val finalGrade = finalGradeRoller(input.cube, basePotential.grade)
@@ -31,7 +31,7 @@ class SelectionCubeActionService(
             finalGrade,
             itemType,
             basePotential.lines.size
-        ) ?: return SelectionCubeActionResult.NoAvailableOptions
+        ) ?: return SelectionCubeCandidateResult.NoAvailableOptions
 
         val pending = PendingCubeSelection(
             cubeId = input.cube.id,
@@ -40,7 +40,7 @@ class SelectionCubeActionService(
             newPotential = candidatePotential
         )
 
-        return SelectionCubeActionResult.Success(
+        return SelectionCubeCandidateResult.Success(
             pending = pending,
             itemType = itemType,
             consumeAmount = input.cube.consume,
@@ -85,7 +85,7 @@ class SelectionCubeActionService(
     }
 }
 
-data class SelectionCubeActionInput(
+data class SelectionCubeCandidateInput(
     val cube: CubeDefinition,
     val basePotential: RolledPotential?,
     val itemType: ItemType?,
@@ -94,12 +94,12 @@ data class SelectionCubeActionInput(
     val equipmentMaterial: String
 )
 
-sealed interface SelectionCubeActionResult {
-    data object NoPotential : SelectionCubeActionResult
-    data object CubeCannotUseOnGrade : SelectionCubeActionResult
-    data object UnsupportedItemType: SelectionCubeActionResult
-    data object NotEnoughCubes : SelectionCubeActionResult
-    data object NoAvailableOptions: SelectionCubeActionResult
+sealed interface SelectionCubeCandidateResult {
+    data object NoPotential : SelectionCubeCandidateResult
+    data object CubeCannotUseOnGrade : SelectionCubeCandidateResult
+    data object UnsupportedItemType: SelectionCubeCandidateResult
+    data object NotEnoughCubes : SelectionCubeCandidateResult
+    data object NoAvailableOptions: SelectionCubeCandidateResult
 
     data class Success(
         val pending: PendingCubeSelection,
@@ -107,7 +107,7 @@ sealed interface SelectionCubeActionResult {
         val consumeAmount: Int,
         val gradeUp: Boolean,
         val logSnapshot: CubeRollLogSnapshot
-    ) : SelectionCubeActionResult
+    ) : SelectionCubeCandidateResult
 }
 
 enum class SelectionCubeChoice {

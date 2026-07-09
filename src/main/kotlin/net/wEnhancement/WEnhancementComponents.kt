@@ -3,7 +3,6 @@ package net.wEnhancement
 import net.wEnhancement.command.CubeCommand
 import net.wEnhancement.cube.CubeItemService
 import net.wEnhancement.cube.CubeRegistry
-import net.wEnhancement.cube.RerollCubeActionService
 import net.wEnhancement.gui.CubeGuiListener
 import net.wEnhancement.gui.GuiAnimationRegistry
 import net.wEnhancement.gui.GuiAnimationService
@@ -45,7 +44,6 @@ data class WEnhancementComponents(
     val guiAnimationRegistry: GuiAnimationRegistry,
     val guiAnimationService: GuiAnimationService,
     val cubeRollLogger: CubeRollLogger,
-    val rerollCubeActionService: RerollCubeActionService,
     val cubeCommand: CubeCommand,
     val cubeGuiListener: CubeGuiListener,
     val cubeUseListener: CubeUseListener,
